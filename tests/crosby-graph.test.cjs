@@ -676,46 +676,55 @@ test('Word layout preserves original TAG branding, black text, gray bars and hyp
   assert.match(source,/tagTable\(d,wordAnchorRows\(tests\)/);
 });
 
-test('A–B duration appears between on-graph marker lines and follows marker edits', () => {
+test('A/B tags and duration bracket sit entirely above the plot while tracking marker edits', () => {
   const h=load(),t=recording(h,{duration:120,
     style:{...h.template(),a:20,b:30,showA:true,showB:true}});
-  const labels=[],lines=[];
+  const labels=[],lines=[],rects=[];
+  let clipped=0;
   const ctx={
-    save(){},restore(){},beginPath(){},rect(){},clip(){},setLineDash(){},
+    save(){},restore(){},beginPath(){},rect(){},clip(){clipped++;},setLineDash(){},
     moveTo(x,y){lines.push(['move',x,y]);},lineTo(x,y){lines.push(['line',x,y]);},
-    stroke(){},fillRect(){},
+    stroke(){},fillRect(x,y,w,h){rects.push({x,y,w,h});},
     fillText(str,x,y){labels.push({str,x,y});},
     measureText(str){return {width:str.length*7};}
   };
-  const ca={left:0,right:1000,top:0,bottom:400};
+  const ca={left:0,right:1000,top:80,bottom:400};
   const chart={
     $crosby:t,ctx,chartArea:ca,
     scales:{x:{getPixelForValue(x){return x/120*1000;}},y:{}}
   };
+  const config=h.graphConfig(t,720);
+  assert.ok(config.options.layout.padding.top>=52,
+    'Chart must reserve extra space above the plotted data for marker tags');
   h.overlay(chart,'markers');
+  assert.equal(clipped,0,'Marker annotations must not be clipped to the plot rectangle');
   assert.deepEqual(labels.map(l=>l.str),['A','B','10 s'],
-    'Label should appear directly on canvas between existing A and B markers');
+    'Existing A/B tags and their duration must all be drawn');
+  assert.ok(labels.every(l=>l.y<ca.top),'All marker text must appear above graph bounds');
+  assert.ok(rects.every(p=>p.y>=0&&p.y+p.h<ca.top),
+    'Marker badges and duration background must sit entirely in top margin');
   assert.ok(Math.abs(labels[2].x-(20+30)/2/120*1000)<1e-9,
-    'The time annotation must sit midway between the markers');
-  assert.equal(labels[2].y,34,'Annotation should be just below A/B marker caps');
-  assert.ok(lines.length>=6,'The connector and its two endpoint ticks must be drawn');
-  assert.ok(!h.get('csMarkerSpan'),
-    'There must not be a duplicate duration indicator in the side panel');
+    'Duration must be centered horizontally between A and B');
+  assert.equal(labels[2].y,ca.top-14,'Duration bracket sits just above plot boundary');
+  assert.equal(labels[0].y,ca.top-42,'A label is placed above the graph');
+  assert.equal(labels[1].y,ca.top-42,'B label is placed above the graph');
+  assert.ok(lines.length>=10,'A/B marker stems and duration bracket must be drawn');
+  assert.ok(!h.get('csMarkerSpan'),'No duplicate side-panel duration indicator');
   t.style.a=19;t.style.b=31;
   labels.length=0;h.overlay(chart,'markers');
-  assert.equal(labels.at(-1).str,'12 s','Moving either marker must change the canvas label');
+  assert.equal(labels.at(-1).str,'12 s','Moving either marker must update canvas label');
   t.style.showA=false;
   labels.length=0;h.overlay(chart,'markers');
-  assert.deepEqual(labels.map(l=>l.str),['B'],'Hide the connector unless both markers are visible');
+  assert.deepEqual(labels.map(l=>l.str),['B'],'Duration bracket requires both markers');
   t.style.showA=true;
   t.style.a=1.3;t.style.b=1.32;
   chart.scales.x.getPixelForValue=x=>(x-1.29)/.04*1000;
   labels.length=0;h.overlay(chart,'markers');
-  assert.equal(labels.at(-1).str,'0.02 s','Precisely edited subsecond intervals must be preserved');
+  assert.equal(labels.at(-1).str,'0.02 s','Subsecond marker intervals retain exact labels');
   t.style.b=1.3;
   labels.length=0;h.overlay(chart,'markers');
   assert.deepEqual(labels.map(l=>l.str),['A','B'],
-    'Zero-length marker spacing must not draw a misleading interval');
+    'Coincident markers must not draw a misleading interval');
 });
 
 test('A–B statistics show 0.02 and 0.001 seconds rather than rounding them away', () => {
