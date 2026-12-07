@@ -379,36 +379,41 @@ function applyCrosbyAxisInputs(){
 }
 
 function crosbyTickStep(viewSpan,chartWidth){
- // Crosby's usual 1 Hz readings should have 1-second tick granularity.
- // When zoomed in below one second, show fractional ticks. Longer windows
- // can use coarser steps; Chart.js hides overlapping labels automatically.
- if(viewSpan>=1&&viewSpan<=120)return 1;
+ // One vertical gridline per second in all 1–100 second windows.
+ // Longer views use adaptive whole-second increments; subsecond windows
+ // retain fractional ticks for inspecting individual recorded samples.
+ if(viewSpan>=1&&viewSpan<=100)return 1;
  var desired=viewSpan/Math.max(6,Math.floor((chartWidth||720)/32));
  var steps=[.001,.002,.005,.01,.02,.05,.1,.2,.25,.5,1,2,5,10,20,30,60,120,300,600,1200];
  for(var i=0;i<steps.length;i++)if(steps[i]>=desired-1e-9)return steps[i];
  return Math.ceil(desired/1200)*1200;
 }
-// Show whole-second labels at normal 1 Hz viewing scales, even if Chart.js
-// proposes fractional ticks. Decimal labels are useful only below 1 second.
-function crosbyTimeTickLabel(value,viewSpan,autoScale){
+function crosbyLabelStep(viewSpan,chartWidth,autoScale){
+ // Auto Scale retains its requested numbers every two seconds.
+ // Other 1–100 s views show fewer numbers, but ALL one-second lines.
+ if(autoScale)return 2;
+ var desired=viewSpan/Math.max(3,Math.floor((chartWidth||720)/52));
+ var steps=[1,2,5,10,20,25,50,100];
+ for(var i=0;i<steps.length;i++)if(steps[i]>=desired-1e-9)return steps[i];
+ return 100;
+}
+function crosbyTimeTickLabel(value,viewSpan,autoScale,chartWidth){
  var n=Number(value);
  if(!Number.isFinite(n))return "";
  if(viewSpan>=1){
   var nearest=Math.round(n);
   if(Math.abs(n-nearest)>1e-7)return "";
-  // Auto Scale retains a vertical gridline for every second, while only
-  // labeling the even-numbered seconds to avoid crowding.
-  if(autoScale&&nearest%2!==0)return "";
+  if(viewSpan<=100&&nearest%crosbyLabelStep(viewSpan,chartWidth,autoScale)!==0)return "";
   return nearest.toLocaleString();
  }
  return Number(n.toFixed(3)).toLocaleString(undefined,{maximumFractionDigits:3});
 }
 function crosbyXTickSettings(viewSpan,chartWidth,autoScale){
- var dense=!!autoScale&&viewSpan>=1;
- var step=dense?1:crosbyTickStep(viewSpan,chartWidth);
+ var dense=viewSpan>=1&&viewSpan<=100;
+ var step=crosbyTickStep(viewSpan,chartWidth);
  return {stepSize:step,precision:step>=1?0:3,autoSkip:!dense,
-  // Chart.js uses this limit while generating ticks, not just when hiding labels.
-  // Give the one-second grid room to render every tick in Auto Scale mode.
+  // Chart.js generates fewer ticks at low limits, even with autoSkip=false.
+  // Keep every second visible through 100 s; let longer views adapt.
   maxTicksLimit:dense?Math.ceil(viewSpan)+3:Math.max(6,Math.floor((chartWidth||720)/52))};
 }
 function crosbySampleSeconds(t){
@@ -453,7 +458,7 @@ function graphConfig(t,widthHint){
    scales:{
     x:{type:"linear",min:v.xmin,max:v.xmax,title:{display:true,text:"Elapsed time (seconds)",color:"#526479"},
       ticks:Object.assign({color:"#526479",maxRotation:0,
-       callback:function(value){var span=this?.max-this?.min;return crosbyTimeTickLabel(value,Number.isFinite(span)&&span>0?span:v.xmax-v.xmin,t.autoScaleTicks);}},xTicks),
+       callback:function(value){var span=this?.max-this?.min;return crosbyTimeTickLabel(value,Number.isFinite(span)&&span>0?span:v.xmax-v.xmin,t.autoScaleTicks,this?.chart?.chartArea?.width||width);}},xTicks),
       grid:{color:"#e4e8ec"}},
     y:{type:"linear",min:v.ymin,max:v.ymax,title:{display:true,text:"Force (lb)",color:"#526479"},ticks:{color:"#526479",precision:0,callback:function(v){return Number.isInteger(Number(v))?Number(v).toLocaleString():"";}},grid:{color:"#dfe5e9"}}
    }
