@@ -5,6 +5,7 @@
 "use strict";
 var S={tests:[],current:0,chart:null,drag:null,planImage:null,gesture:null,pointers:new Map(),demoSequence:0};
 var $=function(id){return document.getElementById(id);};
+var CROSBY_FORCE_MAX=10000,CROSBY_FORCE_GRID=250;
 var template=function(){return {a:0,b:10,showA:true,showB:true,band:true,bandColor:"#D2B48C",bandAlpha:.25,above:false,aboveColor:"#22c55e",aboveAlpha:.18,aboveScope:"all",below:false,belowColor:"#3b82f6",belowAlpha:.18,belowScope:"all"};};
 var project={
  date:"November 12, 2026",client:"Camp Seneca Lake",location:"",manager:"Rich Petteruti",tester:"Benjamin Browand",
@@ -147,7 +148,7 @@ function install(){
  '<div class="cs-graph-workspace">',
  '<div class="cs-plot-column">',
  // Keep the main graph actions in the same sticky column as the chart.
- '<div class="cs-toolbar cs-main-tools" role="group" aria-label="Graph navigation and scaling"><button type="button" id="csPrevious">← Previous</button><button type="button" id="csNext">Next →</button><button type="button" data-cs-view="autoscale" title="Show 10 seconds before marker A and after marker B with 0–4,000 lb force scale">Auto Scale</button><button type="button" data-cs-view="reset" title="Restore full graph view, automatic A/B markers, and default shading">Reset</button></div>',
+ '<div class="cs-toolbar cs-main-tools" role="group" aria-label="Graph navigation and scaling"><button type="button" id="csPrevious">← Previous</button><button type="button" id="csNext">Next →</button><button type="button" data-cs-view="autoscale" title="Show 10 seconds before marker A and after marker B with 0–10,000 lb force scale">Auto Scale</button><button type="button" data-cs-view="reset" title="Restore full graph view, automatic A/B markers, and default shading">Reset</button></div>',
  '<div class="cs-chart"><canvas id="csCanvas" aria-label="Crosby load over time"></canvas></div><div class="cs-graph-stats" id="csStats"></div>',
  '<p class="cs-muted cs-gesture-help">A/B markers auto-place on a qualifying hold. Drag a marker to snap live to recorded measurements (typically every second). Hold Alt/Option while dragging for free positioning, or type an exact time. Scroll or pinch to zoom; drag elsewhere to pan.</p>',
 
@@ -327,8 +328,8 @@ var shadingPlugin={
  afterDatasetsDraw:function(chart){overlay(chart,"markers");}
 };
 function fitCrosbyView(t){
- // Start each Crosby graph at 0–4,000 lb regardless of measured peak.
- return {xmin:0,xmax:Math.max(1,t.duration),ymin:0,ymax:4000};
+ // Use a consistent 0–10,000 lb graph across all Crosby recordings.
+ return {xmin:0,xmax:Math.max(1,t.duration),ymin:0,ymax:CROSBY_FORCE_MAX};
 }
 // Explicit Focus A–B uses the marker span plus context without moving markers.
 function focusCrosbyView(t){
@@ -353,7 +354,7 @@ function autoScaleCrosbyView(t){
  var start=Math.max(0,lo-10);
  if(Number.isFinite(t.duration)&&t.duration>=width&&start+width>t.duration)
   start=Math.max(0,t.duration-width);
- return {xmin:start,xmax:start+width,ymin:0,ymax:4000};
+ return {xmin:start,xmax:start+width,ymin:0,ymax:CROSBY_FORCE_MAX};
 }
 function validateCrosbyAxisRange(start,end){
  var lo=Number(start),hi=Number(end);
@@ -428,6 +429,24 @@ function crosbySampleSeconds(t){
  steps.sort(function(a,b){return a-b;});
  return steps[Math.floor(steps.length/2)];
 }
+function crosbyYTickSettings(viewSpan){
+ // Generate 250 lb horizontal lines through 10,000 lb, even on a short canvas.
+ // Above a 10,000 lb visible range, widen increments for legibility.
+ var step=CROSBY_FORCE_GRID;
+ if(viewSpan>CROSBY_FORCE_MAX){
+  var steps=[500,1000,2000,2500,5000,10000];
+  var desired=viewSpan/40;
+  for(var i=0;i<steps.length;i++)if(steps[i]>=desired){step=steps[i];break;}
+  if(step===CROSBY_FORCE_GRID)step=10000;
+ }
+ return {stepSize:step,precision:0,autoSkip:false,maxTicksLimit:Math.ceil(viewSpan/step)+3};
+}
+function crosbyYTickLabel(value,viewSpan){
+ var n=Number(value);
+ if(!Number.isInteger(n))return "";
+ var labelStep=viewSpan>2000?1000:viewSpan>1000?500:250;
+ return n%labelStep===0?n.toLocaleString():"";
+}
 function graphConfig(t,widthHint){
  var threshold=Math.max(0,project.minimum),max=Math.max(threshold,t.peak)*1.17,v=crosbyView(t);
  var width=widthHint||$("csCanvas")?.getBoundingClientRect()?.width||720;
@@ -462,7 +481,11 @@ function graphConfig(t,widthHint){
       ticks:Object.assign({color:"#526479",maxRotation:0,
        callback:function(value){var span=this?.max-this?.min;return crosbyTimeTickLabel(value,Number.isFinite(span)&&span>0?span:v.xmax-v.xmin,t.autoScaleTicks,this?.chart?.chartArea?.width||width);}},xTicks),
       grid:{color:"#e4e8ec"}},
-    y:{type:"linear",min:v.ymin,max:v.ymax,title:{display:true,text:"Force (lb)",color:"#526479"},ticks:{color:"#526479",precision:0,callback:function(v){return Number.isInteger(Number(v))?Number(v).toLocaleString():"";}},grid:{color:"#dfe5e9"}}
+    y:{type:"linear",min:v.ymin,max:v.ymax,title:{display:true,text:"Force (lb)",color:"#526479"},
+      ticks:Object.assign({color:"#526479",
+       callback:function(value){var span=this?.max-this?.min;return crosbyYTickLabel(value,Number.isFinite(span)&&span>0?span:v.ymax-v.ymin);}},
+       crosbyYTickSettings(v.ymax-v.ymin)),
+      grid:{color:function(context){var n=Number(context.tick?.value);return Number.isFinite(n)&&n%1000===0?"#dce5eb":"#edf1f4";}}}
    }
   }
  };
@@ -471,7 +494,7 @@ function graphConfig(t,widthHint){
 // samples, a passing threshold line, or an exportable test.
 function emptyCrosbyGraphConfig(){
  var blank={points:[],peak:0,duration:60,style:template(),
-  view:{xmin:0,xmax:60,ymin:0,ymax:4000},autoScaleTicks:false};
+  view:{xmin:0,xmax:60,ymin:0,ymax:CROSBY_FORCE_MAX},autoScaleTicks:false};
  var cfg=graphConfig(blank);
  cfg.data.datasets=[];
  cfg.plugins=[];
@@ -661,7 +684,9 @@ function setCrosbyView(v,mode){
  t.view=v;
  ch.options.scales.x.min=v.xmin;ch.options.scales.x.max=v.xmax;
  Object.assign(ch.options.scales.x.ticks,crosbyXTickSettings(v.xmax-v.xmin,ch.chartArea?.width||720,t.autoScaleTicks));
- ch.options.scales.y.min=v.ymin;ch.options.scales.y.max=v.ymax;ch.update("none");
+ ch.options.scales.y.min=v.ymin;ch.options.scales.y.max=v.ymax;
+ Object.assign(ch.options.scales.y.ticks,crosbyYTickSettings(v.ymax-v.ymin));
+ ch.update("none");
  syncCrosbyAxisInputs(t);
 }
 function crosbyAction(action){
