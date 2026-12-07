@@ -206,6 +206,8 @@ test('Reset restores full view, detected A/B markers and default shading without
   const untouched=plain({points:t.points,anchor:t.anchor,comments:t.comments,
     name:t.name,otherStyle:other.style,otherView:other.view});
   assert.equal(h.get('csMarkerSpan').textContent,'—');
+  t.style.showA=true;h.refresh();
+  assert.equal(h.get('csMarkerSpan').textContent,'6 s','The duration cue reflects manual edits');
   h.crosbyAction('autoscale');
   assert.equal(t.autoScaleTicks,true,'Set up Auto Scale before full Reset');
   h.crosbyAction('reset');
