@@ -147,7 +147,7 @@ function install(){
  '<div class="cs-graph-workspace">',
  '<div class="cs-plot-column">',
  // Keep the main graph actions in the same sticky column as the chart.
- '<div class="cs-toolbar cs-main-tools" role="group" aria-label="Graph navigation and scaling"><button type="button" id="csPrevious">← Previous</button><button type="button" id="csNext">Next →</button><button type="button" data-cs-view="autoscale" title="Show 10 seconds before marker A and after marker B with 0–4,000 lb force scale">Auto Scale</button><button type="button" data-cs-view="reset">Reset / Fit</button></div>',
+ '<div class="cs-toolbar cs-main-tools" role="group" aria-label="Graph navigation and scaling"><button type="button" id="csPrevious">← Previous</button><button type="button" id="csNext">Next →</button><button type="button" data-cs-view="autoscale" title="Show 10 seconds before marker A and after marker B with 0–4,000 lb force scale">Auto Scale</button><button type="button" data-cs-view="reset" title="Restore full graph view, automatic A/B markers, and default shading">Reset</button></div>',
  '<div class="cs-chart"><canvas id="csCanvas" aria-label="Crosby load over time"></canvas></div><div class="cs-graph-stats" id="csStats"></div>',
  '<p class="cs-muted cs-gesture-help">A/B markers auto-place on a qualifying hold. Drag a marker to snap live to recorded measurements (typically every second). Hold Alt/Option while dragging for free positioning, or type an exact time. Scroll or pinch to zoom; drag elsewhere to pan.</p>',
 
@@ -188,6 +188,7 @@ function install(){
  // Always-visible A/B controls are intentionally BELOW, not inside, Shading options.
  '<div class="cs-markers-below-shading" role="group" aria-label="A and B marker visibility and positions">',
  '<div class="cs-edit cs-marker-controls"><label><input type="checkbox" id="csShowA" checked> Show A <input type="number" min="0" step="any" id="csMarkerA" value="0" aria-label="Marker A time seconds"> seconds</label><label><input type="checkbox" id="csShowB" checked> Show B <input type="number" min="0" step="any" id="csMarkerB" value="10" aria-label="Marker B time seconds"> seconds</label></div>',
+ '<div class="cs-marker-span" role="group" aria-label="Time interval between markers A and B"><span class="cs-marker-letter cs-marker-letter-a">A</span><span class="cs-marker-connector" aria-hidden="true"></span><strong id="csMarkerSpan">10 s</strong><span class="cs-marker-connector" aria-hidden="true"></span><span class="cs-marker-letter cs-marker-letter-b">B</span></div>',
  '<div class="cs-marker-actions"><button type="button" id="csWindow" title="Restore the automatically detected A/B hold without changing zoom or axes">↺ Reset A/B</button></div>',
  '</div>',
  '</div>',
@@ -436,6 +437,8 @@ function refreshCrosbyStats(t){
  if(!t)return;
  var measured=holdStats(t,project.minimum),valid=firstQualifyingHold(t.points,project.minimum,project.hold),a=Number(t.style.a),b=Number(t.style.b);
  var span=Math.abs(b-a),lo=Math.min(a,b),hi=Math.max(a,b);
+ var markerSpan=$("csMarkerSpan");
+ if(markerSpan)markerSpan.textContent=t.style.showA&&t.style.showB?Number(span.toFixed(3))+" s":"—";
  var count=t.points.filter(function(p){return p.x>=lo-1e-5&&p.x<=hi+1e-5;}).length;
  var step=crosbySampleSeconds(t),sampler=step===null?"":(Math.abs(step-1)<.07?"1 Hz sampling":"Typical sample interval: "+step.toFixed(2)+" s");
  $("csStats").innerHTML="<span>Peak: <strong>"+Math.round(t.peak).toLocaleString()+" lb</strong></span>"+
@@ -448,7 +451,7 @@ function refreshCrosbyStats(t){
 function draw(){
  var t=selected(),canvas=$("csCanvas");if(!canvas)return;
  if(S.chart){S.chart.destroy();S.chart=null;}
- if(!t){$("csGraphHeading").textContent="2 · Graph editor — import data to begin";$("csStats").textContent="";syncCrosbyAxisInputs(null);return;}
+ if(!t){$("csGraphHeading").textContent="2 · Graph editor — import data to begin";$("csStats").textContent="";if($("csMarkerSpan"))$("csMarkerSpan").textContent="—";syncCrosbyAxisInputs(null);return;}
  if(typeof Chart==="undefined"){status("Chart.js is unavailable. Check network access.",true);return;}
  $("csGraphHeading").textContent="2 · "+(t.title||"Anchor") + " — Crosby log "+t.id;
  refreshCrosbyStats(t);
@@ -614,7 +617,17 @@ function setCrosbyView(v,mode){
 }
 function crosbyAction(action){
  var t=selected();if(!t||!S.chart)return;
- if(action==="reset"){setCrosbyView(fitCrosbyView(t));return;}
+ if(action==="reset"){
+  // Reset the selected graph's view, markers and shading without touching
+  // imported samples, anchor assignments, notes or any other recording.
+  t.style=template();
+  placeAutomaticMarkers(t,true);
+  loadStyle();
+  setCrosbyView(fitCrosbyView(t));
+  refreshCrosbyStats(t);
+  status("Graph view, A/B markers, and shading restored to defaults.");
+  return;
+ }
  if(action==="autoscale"){
   var view=autoScaleCrosbyView(t);
   if(!view){status("Show A and B markers to use Auto Scale.",true);return;}
