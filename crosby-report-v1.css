@@ -203,3 +203,31 @@
 
 /* Navigation and scale controls travel as part of the sticky plot column. */
 #csWorkflow .cs-plot-column>.cs-main-tools{margin:0 0 10px;align-items:center;gap:7px}
+
+
+/* Reset restores the selected graph, so make it subtly distinct from navigation. */
+#csWorkflow .cs-main-tools button[data-cs-view="reset"]{
+ color:#ffdfdf;background:#39282e;border-color:#84515d;
+}
+#csWorkflow .cs-main-tools button[data-cs-view="reset"]:hover:not(:disabled){
+ background:#503039;border-color:#bd7180;color:#fff0f0;
+}
+#csWorkflow .cs-main-tools button[data-cs-view="reset"]:focus-visible{
+ outline:2px solid #d98c97;outline-offset:2px;
+}
+
+/* An understated A—duration—B cue makes the actual marker span visible. */
+#csWorkflow .cs-marker-span{
+ display:flex;align-items:center;gap:9px;margin:9px 1px 0;
+ color:#bacdd1;font-size:11px;line-height:1.2;
+}
+#csWorkflow .cs-marker-letter{font-weight:750;font-size:12px;line-height:1}
+#csWorkflow .cs-marker-letter-a{color:#e1a652}
+#csWorkflow .cs-marker-letter-b{color:#eb8496}
+#csWorkflow .cs-marker-connector{
+ height:1px;background:#496571;flex:1;min-width:15px;
+}
+#csWorkflow #csMarkerSpan{
+ color:#eaf6f3;font-size:12px;letter-spacing:.01em;
+ font-weight:650;font-variant-numeric:tabular-nums;white-space:nowrap;
+}
