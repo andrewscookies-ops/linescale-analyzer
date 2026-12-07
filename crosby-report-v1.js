@@ -302,16 +302,18 @@ function overlay(chart,phase){
    var left=x.getPixelForValue(lower),right=x.getPixelForValue(upper);
    if(Number.isFinite(left)&&Number.isFinite(right)&&
       left>=ca.left&&right<=ca.right&&right-left>=42){
-    var mid=(left+right)/2,by=ca.top-14;
+    // A, elapsed time and B share one horizontal center line. Stop the
+    // connector short of both colored caps so it cannot cover the letters.
+    var mid=(left+right)/2,by=ca.top-42;
     var duration=Number((upper-lower).toFixed(3))+" s";
-    ctx.strokeStyle="#647783";ctx.lineWidth=1.5;ctx.setLineDash([]);
-    ctx.beginPath();ctx.moveTo(left,by);ctx.lineTo(right,by);
-    ctx.moveTo(left,by-5);ctx.lineTo(left,by+5);
-    ctx.moveTo(right,by-5);ctx.lineTo(right,by+5);ctx.stroke();
     ctx.font="bold 12px Arial";ctx.textAlign="center";ctx.textBaseline="middle";
     var labelWidth=ctx.measureText(duration).width+14;
-    ctx.fillStyle="#ffffff";ctx.fillRect(mid-labelWidth/2,by-10,labelWidth,20);
-    ctx.fillStyle="#304858";ctx.fillText(duration,mid,by);
+    if(right-left>=labelWidth+32){
+     ctx.strokeStyle="#647783";ctx.lineWidth=1.5;ctx.setLineDash([]);
+     ctx.beginPath();ctx.moveTo(left+12,by);ctx.lineTo(right-12,by);ctx.stroke();
+     ctx.fillStyle="#ffffff";ctx.fillRect(mid-labelWidth/2,by-10,labelWidth,20);
+     ctx.fillStyle="#304858";ctx.fillText(duration,mid,by);
+    }
    }
   }
  }
