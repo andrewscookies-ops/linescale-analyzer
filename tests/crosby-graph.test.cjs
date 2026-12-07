@@ -1011,6 +1011,49 @@ test('markers remain freely draggable after a one-time Snap action', () => {
   assert.deepEqual(plain(t.view), { xmin: 0, xmax: 10, ymin: 0, ymax: 4000 });
 });
 
+test('all Crosby graphs use horizontal 250-lb gridlines up to 10,000 lb with readable Y labels', () => {
+  const h=load(),blank=h.S.chart;
+  assert.equal(blank.options.scales.y.min,0);
+  assert.equal(blank.options.scales.y.max,10000,'An empty chart must reach 10,000 lb');
+  const ticks=blank.options.scales.y.ticks;
+  assert.equal(ticks.stepSize,250,'Draw a gridline for each 250 lb');
+  assert.equal(ticks.precision,0);
+  assert.equal(ticks.autoSkip,false,'Do not drop the intermediate 250-lb gridlines');
+  assert.ok(ticks.maxTicksLimit>=41,'40 divisions must generate all 41 boundary ticks');
+  assert.equal(ticks.callback.call({min:0,max:10000},250),'',
+    'Labels are sparse even though each 250-lb gridline remains');
+  assert.equal(ticks.callback.call({min:0,max:10000},1000),'1,000');
+  assert.equal(ticks.callback.call({min:0,max:10000},10000),'10,000');
+  assert.equal(ticks.callback.call({min:0,max:10000},1000.5),'');
+  const light=blank.options.scales.y.grid.color({tick:{value:250}});
+  const major=blank.options.scales.y.grid.color({tick:{value:1000}});
+  assert.notEqual(light,major,'Quarter-kip gridlines should be visually lighter than major increments');
+
+  const t=select(h,h.parseCrosby('250lb-grid.csv',csv()));
+  assert.equal(t.view.ymax,10000,'Imported charts start with the same Y maximum');
+  assert.equal(h.S.chart.options.scales.y.ticks.stepSize,250);
+  assert.equal(h.S.chart.options.scales.y.ticks.autoSkip,false);
+  t.style.a=10;t.style.b=20;t.style.showA=true;t.style.showB=true;
+  h.crosbyAction('autoscale');
+  assert.equal(t.view.ymax,10000,'Auto Scale must use the updated force range');
+  assert.equal(h.S.chart.options.scales.y.ticks.stepSize,250);
+  h.crosbyAction('reset');
+  assert.equal(t.view.ymax,10000,'Reset restores the 0–10,000 lb view');
+  assert.equal(h.S.chart.options.scales.y.ticks.stepSize,250);
+  const config=h.graphConfig(t,1200);
+  assert.equal(config.options.scales.y.max,10000,'Word exports retain the 10,000 lb range');
+  assert.equal(config.options.scales.y.ticks.stepSize,250,'Word graphs retain 250 lb divisions');
+
+  t.view={xmin:0,xmax:120,ymin:500,ymax:1500};h.refresh();
+  const custom=h.S.chart.options.scales.y.ticks;
+  assert.equal(custom.stepSize,250,'Manually zoomed-in force views preserve the 250 lb grid');
+  assert.equal(custom.callback.call({min:500,max:1500},750),'750');
+  const changed={xmin:0,xmax:120,ymin:0,ymax:20000};
+  t.view=changed;h.refresh();
+  assert.ok(h.S.chart.options.scales.y.ticks.stepSize>=500,
+    'Views wider than 10,000 lb can use a coarser grid');
+});
+
 test('default Crosby graph shows integer-second and integer-pound labels, without decimal ticks', () => {
   const h=load();
   const t=select(h,h.parseCrosby('example-whole-seconds.csv',csv()));
@@ -1051,7 +1094,7 @@ test('Auto Scale adds one-second gridlines while labeling every two seconds only
     'Longer graph views retain readable integer second labels');
 
   h.crosbyAction('autoscale');
-  assert.deepEqual(plain(t.view),{xmin:15,xmax:45,ymin:0,ymax:4000});
+  assert.deepEqual(plain(t.view),{xmin:15,xmax:45,ymin:0,ymax:10000});
   assert.equal(t.autoScaleTicks,true);
   const ticks=h.S.chart.options.scales.x.ticks;
   assert.equal(ticks.stepSize,1,'Gridline interval remains exactly one second');
