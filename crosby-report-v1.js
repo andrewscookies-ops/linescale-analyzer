@@ -215,6 +215,8 @@ function install(){
   lab.appendChild(input);fieldRoot.appendChild(lab);
  });
  bind();
+ // Always show axes and a blank grid even before the first CSV import.
+ refresh();
  status("Crosby mode ready. Import CSVs to generate graphs.");
 }
 function currentStyle(){return selected()?.style||template();}
@@ -465,6 +467,17 @@ function graphConfig(t,widthHint){
   }
  };
 }
+// Display the same axes and grid as a loaded recording, without inventing
+// samples, a passing threshold line, or an exportable test.
+function emptyCrosbyGraphConfig(){
+ var blank={points:[],peak:0,duration:60,style:template(),
+  view:{xmin:0,xmax:60,ymin:0,ymax:4000},autoScaleTicks:false};
+ var cfg=graphConfig(blank);
+ cfg.data.datasets=[];
+ cfg.plugins=[];
+ cfg.options.plugins.tooltip.enabled=false;
+ return cfg;
+}
 function refreshCrosbyStats(t){
  if(!t)return;
  var measured=holdStats(t,project.minimum),valid=firstQualifyingHold(t.points,project.minimum,project.hold),a=Number(t.style.a),b=Number(t.style.b);
@@ -481,7 +494,13 @@ function refreshCrosbyStats(t){
 function draw(){
  var t=selected(),canvas=$("csCanvas");if(!canvas)return;
  if(S.chart){S.chart.destroy();S.chart=null;}
- if(!t){$("csGraphHeading").textContent="2 · Graph editor — import data to begin";$("csStats").textContent="";syncCrosbyAxisInputs(null);return;}
+ if(!t){
+  $("csGraphHeading").textContent="2 · Graph editor — import data to begin";
+  $("csStats").textContent="";
+  syncCrosbyAxisInputs(null);
+  if(typeof Chart!=="undefined")S.chart=new Chart(canvas,emptyCrosbyGraphConfig());
+  return;
+ }
  if(typeof Chart==="undefined"){status("Chart.js is unavailable. Check network access.",true);return;}
  $("csGraphHeading").textContent="2 · "+(t.title||"Anchor") + " — Crosby log "+t.id;
  refreshCrosbyStats(t);
