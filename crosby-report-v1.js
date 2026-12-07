@@ -291,10 +291,10 @@ function overlay(chart,phase){
    if(!s["show"+spec[1]])return;
    var v=s[spec[0]],px=markerPoint(chart,Math.max(0,Math.min(t.duration,v)));
    ctx.strokeStyle=spec[2];ctx.lineWidth=2;ctx.setLineDash([7,4]);ctx.beginPath();ctx.moveTo(px,ca.top);ctx.lineTo(px,ca.bottom);ctx.stroke();ctx.setLineDash([]);
-   // The A/B caps are in the top margin, not over the load data.
-   ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(px,ca.top-32);ctx.lineTo(px,ca.top);ctx.stroke();
-   ctx.fillStyle=spec[2];ctx.fillRect(px-10,ca.top-52,20,20);
-   ctx.fillStyle="#fff";ctx.font="bold 12px Arial";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(spec[1],px,ca.top-42);
+   // Badges touch the plot's upper border, without covering measurements.
+   // The marker's vertical line connects directly to the bottom of its cap.
+   ctx.fillStyle=spec[2];ctx.fillRect(px-10,ca.top-20,20,20);
+   ctx.fillStyle="#fff";ctx.font="bold 12px Arial";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(spec[1],px,ca.top-10);
   });
   // Show elapsed time entirely in the reserved top margin, centered between
   // A and B and included in exported graph images.
@@ -304,7 +304,7 @@ function overlay(chart,phase){
       left>=ca.left&&right<=ca.right&&right-left>=42){
     // A, elapsed time and B share one horizontal center line. Stop the
     // connector short of both colored caps so it cannot cover the letters.
-    var mid=(left+right)/2,by=ca.top-42;
+    var mid=(left+right)/2,by=ca.top-10;
     var duration=Number((upper-lower).toFixed(3))+" s";
     ctx.font="bold 12px Arial";ctx.textAlign="center";ctx.textBaseline="middle";
     var labelWidth=ctx.measureText(duration).width+14;
@@ -445,7 +445,7 @@ function graphConfig(t,widthHint){
    responsive:true,maintainAspectRatio:false,animation:false,devicePixelRatio:1,
    // Reserve enough room for the A/B caps and elapsed-time bracket outside
    // the plotting bounds. The load curve and shaded areas stay unobstructed.
-   layout:{padding:{top:58}},
+   layout:{padding:{top:28}},
    onResize:function(chart,size){
     var x=chart.scales?.x;if(!x)return;
     Object.assign(chart.options.scales.x.ticks,crosbyXTickSettings(x.max-x.min,size.width,t.autoScaleTicks));
@@ -684,7 +684,7 @@ function panCrosbyPad(direction){
 function crosbyMarkerHit(t,chart,p){
  var area=chart.chartArea;
  if(!area||p.x<area.left||p.x>area.right)return null;
- var onCap=p.y>=area.top-54&&p.y<=area.top-30;
+ var onCap=p.y>=area.top-22&&p.y<=area.top;
  if(!onCap&&!csInside(p,area))return null;
  var choices=[],st=t.style;
  if(st.showA)choices.push({key:"a",distance:Math.abs(chart.scales.x.getPixelForValue(st.a)-p.x)});
