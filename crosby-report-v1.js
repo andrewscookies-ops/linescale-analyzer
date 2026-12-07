@@ -188,7 +188,6 @@ function install(){
  // Always-visible A/B controls are intentionally BELOW, not inside, Shading options.
  '<div class="cs-markers-below-shading" role="group" aria-label="A and B marker visibility and positions">',
  '<div class="cs-edit cs-marker-controls"><label><input type="checkbox" id="csShowA" checked> Show A <input type="number" min="0" step="any" id="csMarkerA" value="0" aria-label="Marker A time seconds"> seconds</label><label><input type="checkbox" id="csShowB" checked> Show B <input type="number" min="0" step="any" id="csMarkerB" value="10" aria-label="Marker B time seconds"> seconds</label></div>',
- '<div class="cs-marker-span" role="group" aria-label="Time interval between markers A and B"><span class="cs-marker-letter cs-marker-letter-a">A</span><span class="cs-marker-connector" aria-hidden="true"></span><strong id="csMarkerSpan">10 s</strong><span class="cs-marker-connector" aria-hidden="true"></span><span class="cs-marker-letter cs-marker-letter-b">B</span></div>',
  '<div class="cs-marker-actions"><button type="button" id="csWindow" title="Restore the automatically detected A/B hold without changing zoom or axes">↺ Reset A/B</button></div>',
  '</div>',
  '</div>',
@@ -292,6 +291,24 @@ function overlay(chart,phase){
    ctx.fillStyle=spec[2];ctx.fillRect(px-10,ca.top,20,20);
    ctx.fillStyle="#fff";ctx.font="bold 12px Arial";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(spec[1],px,ca.top+10);
   });
+  // Annotate the elapsed interval on the graph itself, directly between A
+  // and B. This canvas overlay also appears in exported graph images.
+  if(s.showA&&s.showB&&upper>lower){
+   var left=x.getPixelForValue(lower),right=x.getPixelForValue(upper);
+   if(Number.isFinite(left)&&Number.isFinite(right)&&
+      left>=ca.left&&right<=ca.right&&right-left>=42){
+    var mid=(left+right)/2,by=ca.top+34;
+    var duration=Number((upper-lower).toFixed(3))+" s";
+    ctx.strokeStyle="#647783";ctx.lineWidth=1.5;ctx.setLineDash([]);
+    ctx.beginPath();ctx.moveTo(left,by);ctx.lineTo(right,by);
+    ctx.moveTo(left,by-5);ctx.lineTo(left,by+5);
+    ctx.moveTo(right,by-5);ctx.lineTo(right,by+5);ctx.stroke();
+    ctx.font="bold 12px Arial";ctx.textAlign="center";ctx.textBaseline="middle";
+    var labelWidth=ctx.measureText(duration).width+14;
+    ctx.fillStyle="#ffffff";ctx.fillRect(mid-labelWidth/2,by-10,labelWidth,20);
+    ctx.fillStyle="#304858";ctx.fillText(duration,mid,by);
+   }
+  }
  }
  ctx.restore();
 }
@@ -437,8 +454,6 @@ function refreshCrosbyStats(t){
  if(!t)return;
  var measured=holdStats(t,project.minimum),valid=firstQualifyingHold(t.points,project.minimum,project.hold),a=Number(t.style.a),b=Number(t.style.b);
  var span=Math.abs(b-a),lo=Math.min(a,b),hi=Math.max(a,b);
- var markerSpan=$("csMarkerSpan");
- if(markerSpan)markerSpan.textContent=t.style.showA&&t.style.showB?Number(span.toFixed(3))+" s":"—";
  var count=t.points.filter(function(p){return p.x>=lo-1e-5&&p.x<=hi+1e-5;}).length;
  var step=crosbySampleSeconds(t),sampler=step===null?"":(Math.abs(step-1)<.07?"1 Hz sampling":"Typical sample interval: "+step.toFixed(2)+" s");
  $("csStats").innerHTML="<span>Peak: <strong>"+Math.round(t.peak).toLocaleString()+" lb</strong></span>"+
@@ -451,7 +466,7 @@ function refreshCrosbyStats(t){
 function draw(){
  var t=selected(),canvas=$("csCanvas");if(!canvas)return;
  if(S.chart){S.chart.destroy();S.chart=null;}
- if(!t){$("csGraphHeading").textContent="2 · Graph editor — import data to begin";$("csStats").textContent="";if($("csMarkerSpan"))$("csMarkerSpan").textContent="—";syncCrosbyAxisInputs(null);return;}
+ if(!t){$("csGraphHeading").textContent="2 · Graph editor — import data to begin";$("csStats").textContent="";syncCrosbyAxisInputs(null);return;}
  if(typeof Chart==="undefined"){status("Chart.js is unavailable. Check network access.",true);return;}
  $("csGraphHeading").textContent="2 · "+(t.title||"Anchor") + " — Crosby log "+t.id;
  refreshCrosbyStats(t);
