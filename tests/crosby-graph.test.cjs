@@ -705,10 +705,14 @@ test('A/B tags and duration bracket sit entirely above the plot while tracking m
     'Marker badges and duration background must sit entirely in top margin');
   assert.ok(Math.abs(labels[2].x-(20+30)/2/120*1000)<1e-9,
     'Duration must be centered horizontally between A and B');
-  assert.equal(labels[2].y,ca.top-14,'Duration bracket sits just above plot boundary');
   assert.equal(labels[0].y,ca.top-42,'A label is placed above the graph');
-  assert.equal(labels[1].y,ca.top-42,'B label is placed above the graph');
+  assert.equal(labels[1].y,labels[0].y,'B must be level with A');
+  assert.equal(labels[2].y,labels[0].y,'Duration must be level with A and B');
   assert.ok(lines.length>=10,'A/B marker stems and duration bracket must be drawn');
+  assert.ok(lines.some(l=>l[0]==='move'&&Math.abs(l[1]-(20/120*1000+12))<1e-9&&l[2]===labels[0].y),
+    'Connector must start outside the A badge, not cross its label');
+  assert.ok(lines.some(l=>l[0]==='line'&&Math.abs(l[1]-(30/120*1000-12))<1e-9&&l[2]===labels[1].y),
+    'Connector must end outside the B badge');
   assert.ok(!h.get('csMarkerSpan'),'No duplicate side-panel duration indicator');
   t.style.a=19;t.style.b=31;
   labels.length=0;h.overlay(chart,'markers');
