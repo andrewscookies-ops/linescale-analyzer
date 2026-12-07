@@ -189,7 +189,7 @@ function install(){
  // Always-visible A/B controls are intentionally BELOW, not inside, Shading options.
  '<div class="cs-markers-below-shading" role="group" aria-label="A and B marker visibility and positions">',
  '<div class="cs-edit cs-marker-controls"><label><input type="checkbox" id="csShowA" checked> Show A <input type="number" min="0" step="any" id="csMarkerA" value="0" aria-label="Marker A time seconds"> seconds</label><label><input type="checkbox" id="csShowB" checked> Show B <input type="number" min="0" step="any" id="csMarkerB" value="10" aria-label="Marker B time seconds"> seconds</label></div>',
- '<div class="cs-marker-actions"><button type="button" id="csWindow" title="Restore the automatically detected A/B hold without changing zoom or axes">↺ Reset A/B</button></div>',
+ '<div class="cs-marker-actions"><button type="button" id="csWindow" title="Restore the automatically detected A/B hold without changing zoom or axes">↺ Reset A/B</button><button type="button" id="csResetShading" title="Restore default shading without changing A/B markers or graph scaling">↺ Reset Shading</button></div>',
  '</div>',
  '</div>',
  '</aside>',
@@ -563,7 +563,7 @@ function refresh(){
  renderRows();
  if(selected())preview(S.current,true);else draw();
  $("csPrevious").disabled=S.tests.length<2;$("csNext").disabled=S.tests.length<2;
- ["csExportGraphs","csOpenFullReport","csExportFullReport","csPng","csStyleAll","csWindow"].forEach(function(id){$(id).disabled=!S.tests.length;});
+ ["csExportGraphs","csOpenFullReport","csExportFullReport","csPng","csStyleAll","csWindow","csResetShading"].forEach(function(id){$(id).disabled=!S.tests.length;});
  var autoBtn=document.querySelector('#csWorkflow [data-cs-view="autoscale"]');
  if(autoBtn)autoBtn.disabled=!S.tests.length;
 }
@@ -650,6 +650,12 @@ function copyStyle(){
  });
  status("Copied shading to "+n+" graph"+(n===1?"":"s")+". Each graph keeps its own A/B positions; manual adjustments preserved."+
  (review?" "+review+" test"+(review===1?" needs":"s need")+" hold review.":""));
+}
+function resetShading(){
+ var t=selected();if(!t)return;
+ var defaults=template();
+ ["band","bandColor","bandAlpha","above","aboveColor","aboveAlpha","aboveScope","below","belowColor","belowAlpha","belowScope"].forEach(function(k){t.style[k]=defaults[k];});
+ loadStyle();draw();status("Shading restored to defaults.");
 }
 function clearStyle(){
  var t=selected();if(!t)return;
@@ -1152,6 +1158,7 @@ function bind(){
  $("csPrevious").addEventListener("click",function(){preview((S.current-1+S.tests.length)%S.tests.length);});
  $("csNext").addEventListener("click",function(){preview((S.current+1)%S.tests.length);});
  $("csWindow").addEventListener("click",setWindow);
+ $("csResetShading").addEventListener("click",resetShading);
  $("csStyleAll").addEventListener("click",copyStyle);
  ["csXStart","csXEnd","csYMin","csYMax"].forEach(function(id){
   var el=$(id);
