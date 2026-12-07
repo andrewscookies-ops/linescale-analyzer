@@ -5,7 +5,7 @@
 "use strict";
 var S={tests:[],current:0,chart:null,drag:null,planImage:null,gesture:null,pointers:new Map(),demoSequence:0};
 var $=function(id){return document.getElementById(id);};
-var CROSBY_FORCE_MAX=10000,CROSBY_FORCE_GRID=250;
+var CROSBY_FORCE_MAX=4000,CROSBY_FORCE_GRID=250,CROSBY_COARSE_GRID_THRESHOLD=10000;
 var template=function(){return {a:0,b:10,showA:true,showB:true,band:true,bandColor:"#D2B48C",bandAlpha:.25,above:false,aboveColor:"#22c55e",aboveAlpha:.18,aboveScope:"all",below:false,belowColor:"#3b82f6",belowAlpha:.18,belowScope:"all"};};
 var project={
  date:"November 12, 2026",client:"Camp Seneca Lake",location:"",manager:"Rich Petteruti",tester:"Benjamin Browand",
@@ -148,7 +148,7 @@ function install(){
  '<div class="cs-graph-workspace">',
  '<div class="cs-plot-column">',
  // Keep the main graph actions in the same sticky column as the chart.
- '<div class="cs-toolbar cs-main-tools" role="group" aria-label="Graph navigation and scaling"><button type="button" id="csPrevious">← Previous</button><button type="button" id="csNext">Next →</button><button type="button" data-cs-view="autoscale" title="Show 10 seconds before marker A and after marker B with 0–10,000 lb force scale">Auto Scale</button><button type="button" data-cs-view="reset" title="Restore full graph view, automatic A/B markers, and default shading">Reset</button></div>',
+ '<div class="cs-toolbar cs-main-tools" role="group" aria-label="Graph navigation and scaling"><button type="button" id="csPrevious">← Previous</button><button type="button" id="csNext">Next →</button><button type="button" data-cs-view="autoscale" title="Show 10 seconds before marker A and after marker B with 0–4,000 lb force scale">Auto Scale</button><button type="button" data-cs-view="reset" title="Restore full graph view, automatic A/B markers, and default shading">Reset</button></div>',
  '<div class="cs-chart"><canvas id="csCanvas" aria-label="Crosby load over time"></canvas></div><div class="cs-graph-stats" id="csStats"></div>',
  '<p class="cs-muted cs-gesture-help">A/B markers auto-place on a qualifying hold. Drag a marker to snap live to recorded measurements (typically every second). Hold Alt/Option while dragging for free positioning, or type an exact time. Scroll or pinch to zoom; drag elsewhere to pan.</p>',
 
@@ -328,7 +328,7 @@ var shadingPlugin={
  afterDatasetsDraw:function(chart){overlay(chart,"markers");}
 };
 function fitCrosbyView(t){
- // Use a consistent 0–10,000 lb graph across all Crosby recordings.
+ // Use a consistent 0–4,000 lb default graph across all Crosby recordings.
  return {xmin:0,xmax:Math.max(1,t.duration),ymin:0,ymax:CROSBY_FORCE_MAX};
 }
 // Explicit Focus A–B uses the marker span plus context without moving markers.
@@ -432,13 +432,7 @@ function crosbySampleSeconds(t){
 function crosbyYTickSettings(viewSpan){
  // Generate 250 lb horizontal lines through 10,000 lb, even on a short canvas.
  // Above a 10,000 lb visible range, widen increments for legibility.
- var step=CROSBY_FORCE_GRID;
- if(viewSpan>CROSBY_FORCE_MAX){
-  var steps=[500,1000,2000,2500,5000,10000];
-  var desired=viewSpan/40;
-  for(var i=0;i<steps.length;i++)if(steps[i]>=desired){step=steps[i];break;}
-  if(step===CROSBY_FORCE_GRID)step=10000;
- }
+ var step=viewSpan>CROSBY_COARSE_GRID_THRESHOLD?500:CROSBY_FORCE_GRID;
  return {stepSize:step,precision:0,autoSkip:false,maxTicksLimit:Math.ceil(viewSpan/step)+3};
 }
 function crosbyYTickLabel(value,viewSpan){
