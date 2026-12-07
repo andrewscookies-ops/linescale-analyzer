@@ -135,7 +135,7 @@ test('a true blank graph is visible at startup and after all CSVs are cleared', 
     assert.equal(h.S.chart.options.scales.x.min,0);
     assert.equal(h.S.chart.options.scales.x.max,60);
     assert.equal(h.S.chart.options.scales.y.min,0);
-    assert.equal(h.S.chart.options.scales.y.max,4000);
+    assert.equal(h.S.chart.options.scales.y.max,10000);
     assert.equal(h.S.chart.options.scales.x.ticks.stepSize,1);
     assert.equal(h.S.chart.options.scales.x.ticks.autoSkip,false);
     assert.equal(h.S.chart.options.plugins.tooltip.enabled,false);
@@ -240,7 +240,7 @@ test('Reset restores full view, detected A/B markers and default shading without
   h.crosbyAction('autoscale');
   assert.equal(t.autoScaleTicks,true,'Set up Auto Scale before full Reset');
   h.crosbyAction('reset');
-  assert.deepEqual(plain(t.view),{xmin:0,xmax:44,ymin:0,ymax:4000});
+  assert.deepEqual(plain(t.view),{xmin:0,xmax:44,ymin:0,ymax:10000});
   assert.deepEqual(plain(t.style),plain({...h.template(),a:15,b:25}),
     'Reset must restore the original shading and automatically detected 10-second A/B hold');
   assert.equal(t.markerManual,false,'Reset gives control of markers back to auto detection');
@@ -252,7 +252,7 @@ test('Reset restores full view, detected A/B markers and default shading without
   assert.equal(h.get('csAbove').checked,false);
   assert.equal(h.get('csBelow').checked,false);
   assert.deepEqual([Number(h.get('csXStart').value),Number(h.get('csXEnd').value),
-    Number(h.get('csYMin').value),Number(h.get('csYMax').value)],[0,44,0,4000]);
+    Number(h.get('csYMin').value),Number(h.get('csYMax').value)],[0,44,0,10000]);
   assert.deepEqual(plain({points:t.points,anchor:t.anchor,comments:t.comments,
     name:t.name,otherStyle:other.style,otherView:other.view}),untouched,
     'Reset must not modify imported recordings, notes, assignment, or other graphs');
@@ -292,8 +292,8 @@ test('first chart render and Reset / Fit produce identical axes, tick spacing, a
       inputBounds:['csXStart','csXEnd','csYMin','csYMax'].map(id=>Number(h.get(id).value))
     });
     const first=state();
-    assert.deepEqual(first.view,{xmin:0,xmax:item.duration,ymin:0,ymax:4000});
-    assert.deepEqual(first.inputBounds,[0,item.duration,0,4000]);
+    assert.deepEqual(first.view,{xmin:0,xmax:item.duration,ymin:0,ymax:10000});
+    assert.deepEqual(first.inputBounds,[0,item.duration,0,10000]);
     assert.equal(first.x.ticks.stepSize,item.duration>120?20:item.duration>100?5:1);
     h.crosbyAction('reset');
     const reset=state();
@@ -394,9 +394,9 @@ test('compact axis pad and editable X/Y limits stay synchronized with chart', ()
   assert.deepEqual(plain(t.view),{xmin:20,xmax:40,ymin:100,ymax:2500},
     'Invalid typed bounds should not alter graph');
   h.crosbyAction('reset');
-  assert.deepEqual(plain(t.view),{xmin:0,xmax:120,ymin:0,ymax:4000});
+  assert.deepEqual(plain(t.view),{xmin:0,xmax:120,ymin:0,ymax:10000});
   assert.deepEqual([Number(h.get('csXStart').value),Number(h.get('csXEnd').value),
-    Number(h.get('csYMin').value),Number(h.get('csYMax').value)],[0,120,0,4000]);
+    Number(h.get('csYMin').value),Number(h.get('csYMax').value)],[0,120,0,10000]);
 });
 
 test('Reset A/B only adjusts markers and leaves custom X and Y bounds intact', () => {
@@ -644,28 +644,28 @@ test('main graph toolbar only shows essential controls and zoom adapts time mark
   assert.ok(narrowStep<wideStep);
 });
 
-test('Auto Scale restores 0–4,000 lb while centering time around A/B markers', () => {
+test('Auto Scale restores 0–10,000 lb while centering time around A/B markers', () => {
   const h = load(), t = select(h, recording(h, {
     view: { xmin: 0, xmax: 120, ymin: 200, ymax: 6000 }
   }));
   Object.assign(t.style, { a: 25, b: 35, showA: true, showB: true });
   const styleBefore = plain(t.style), pointsBefore = t.points;
   h.crosbyAction('autoscale');
-  assert.deepEqual(plain(t.view), { xmin: 15, xmax: 45, ymin: 0, ymax: 4000 });
-  assert.deepEqual([h.S.chart.options.scales.y.min, h.S.chart.options.scales.y.max], [0, 4000]);
+  assert.deepEqual(plain(t.view), { xmin: 15, xmax: 45, ymin: 0, ymax: 10000 });
+  assert.deepEqual([h.S.chart.options.scales.y.min, h.S.chart.options.scales.y.max], [0, 10000]);
   assert.deepEqual(plain(t.style), styleBefore);
   assert.equal(t.points, pointsBefore);
 
   // Keep the requested window inside the recorded time span at either edge.
   setTimes(t, 100, 110);
   h.crosbyAction('autoscale');
-  assert.deepEqual(plain(t.view), { xmin: 90, xmax: 120, ymin: 0, ymax: 4000 });
+  assert.deepEqual(plain(t.view), { xmin: 90, xmax: 120, ymin: 0, ymax: 10000 });
   setTimes(t, 5, 15);
   h.crosbyAction('autoscale');
-  assert.deepEqual(plain(t.view), { xmin: 0, xmax: 30, ymin: 0, ymax: 4000 });
+  assert.deepEqual(plain(t.view), { xmin: 0, xmax: 30, ymin: 0, ymax: 10000 });
   setTimes(t, 35, 25);
   h.crosbyAction('autoscale');
-  assert.deepEqual(plain(t.view), { xmin: 15, xmax: 45, ymin: 0, ymax: 4000 });
+  assert.deepEqual(plain(t.view), { xmin: 15, xmax: 45, ymin: 0, ymax: 10000 });
 
   // Hidden markers must not silently change the existing view.
   t.style.showA = false;
