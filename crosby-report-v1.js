@@ -674,6 +674,19 @@ function panCrosbyPad(direction){
  else return;
  setCrosbyView(next);
 }
+// Allow marker dragging from the caps in the reserved margin above the plot,
+// as well as from the vertical lines inside the plotting area.
+function crosbyMarkerHit(t,chart,p){
+ var area=chart.chartArea;
+ if(!area||p.x<area.left||p.x>area.right)return null;
+ var onCap=p.y>=area.top-54&&p.y<=area.top-30;
+ if(!onCap&&!csInside(p,area))return null;
+ var choices=[],st=t.style;
+ if(st.showA)choices.push({key:"a",distance:Math.abs(chart.scales.x.getPixelForValue(st.a)-p.x)});
+ if(st.showB)choices.push({key:"b",distance:Math.abs(chart.scales.x.getPixelForValue(st.b)-p.x)});
+ choices.sort(function(a,b){return a.distance-b.distance;});
+ return choices.length&&choices[0].distance<(onCap?17:20)?choices[0].key:null;
+}
 function dragBind(){
  var c=$("csCanvas");
  function rebase(){
@@ -697,14 +710,12 @@ function dragBind(){
  c.addEventListener("pointerdown",function(e){
   if(e.pointerType==="mouse"&&e.button!==0)return;
   var t=selected(),ch=S.chart;if(!t||!ch?.chartArea)return;
-  var p=csPx(e),area=ch.chartArea;if(!csInside(p,area))return;
+  var p=csPx(e),area=ch.chartArea;
+  var markerKey=crosbyMarkerHit(t,ch,p);
+  if(!markerKey&&!csInside(p,area))return;
   c.setPointerCapture(e.pointerId);S.pointers.set(e.pointerId,p);
   if(S.pointers.size>1){S.gesture={type:"pan"};rebase();e.preventDefault();return;}
-  var candidates=[],st=t.style;
-  if(st.showA)candidates.push({key:"a",d:Math.abs(ch.scales.x.getPixelForValue(st.a)-p.x)});
-  if(st.showB)candidates.push({key:"b",d:Math.abs(ch.scales.x.getPixelForValue(st.b)-p.x)});
-  candidates.sort(function(x,y){return x.d-y.d;});
-  S.gesture=candidates.length&&candidates[0].d<20?{type:"marker",key:candidates[0].key}:{type:"pan"};
+  S.gesture=markerKey?{type:"marker",key:markerKey}:{type:"pan"};
   if(S.gesture.type==="pan")rebase();
   e.preventDefault();
  });
@@ -712,8 +723,7 @@ function dragBind(){
   var ch=S.chart,t=selected();if(!ch||!t||!ch.chartArea)return;
   var p=csPx(e);
   if(!S.pointers.has(e.pointerId)){
-   var st=t.style,a=st.showA&&Math.abs(ch.scales.x.getPixelForValue(st.a)-p.x)<16,b=st.showB&&Math.abs(ch.scales.x.getPixelForValue(st.b)-p.x)<16;
-   c.style.cursor=(a||b)?"ew-resize":"grab";return;
+   c.style.cursor=crosbyMarkerHit(t,ch,p)?"ew-resize":csInside(p,ch.chartArea)?"grab":"default";return;
   }
   S.pointers.set(e.pointerId,p);
   var g=S.gesture;
