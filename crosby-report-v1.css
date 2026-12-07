@@ -215,19 +215,3 @@
 #csWorkflow .cs-main-tools button[data-cs-view="reset"]:focus-visible{
  outline:2px solid #d98c97;outline-offset:2px;
 }
-
-/* An understated A—duration—B cue makes the actual marker span visible. */
-#csWorkflow .cs-marker-span{
- display:flex;align-items:center;gap:9px;margin:9px 1px 0;
- color:#bacdd1;font-size:11px;line-height:1.2;
-}
-#csWorkflow .cs-marker-letter{font-weight:750;font-size:12px;line-height:1}
-#csWorkflow .cs-marker-letter-a{color:#e1a652}
-#csWorkflow .cs-marker-letter-b{color:#eb8496}
-#csWorkflow .cs-marker-connector{
- height:1px;background:#496571;flex:1;min-width:15px;
-}
-#csWorkflow #csMarkerSpan{
- color:#eaf6f3;font-size:12px;letter-spacing:.01em;
- font-weight:650;font-variant-numeric:tabular-nums;white-space:nowrap;
-}
