@@ -125,6 +125,36 @@ function csv(readings = [['08:00:00:000', 0], ['08:00:10:000', 3100], ['08:00:12
   ].join('\n');
 }
 
+test('a true blank graph is visible at startup and after all CSVs are cleared', () => {
+  const h=load();
+  const empty=()=>{
+    assert.ok(h.S.chart,'A chart canvas must remain rendered without any CSV');
+    assert.deepEqual(plain(h.S.chart.data.datasets),[],
+      'The placeholder must contain no synthetic readings or threshold series');
+    assert.equal(h.S.chart.$crosby,undefined,'No imported test should be selected');
+    assert.equal(h.S.chart.options.scales.x.min,0);
+    assert.equal(h.S.chart.options.scales.x.max,60);
+    assert.equal(h.S.chart.options.scales.y.min,0);
+    assert.equal(h.S.chart.options.scales.y.max,4000);
+    assert.equal(h.S.chart.options.scales.x.ticks.stepSize,1);
+    assert.equal(h.S.chart.options.scales.x.ticks.autoSkip,false);
+    assert.equal(h.S.chart.options.plugins.tooltip.enabled,false);
+    assert.equal(h.get('csPrevious').disabled,true);
+    assert.equal(h.get('csNext').disabled,true);
+    assert.equal(h.get('csExportGraphs').disabled,true);
+    assert.match(h.get('csGraphHeading').textContent,/import data to begin/);
+    assert.equal(h.get('csStats').textContent,'');
+  };
+  empty();
+  const t=select(h,h.parseCrosby('real.csv',csv()));
+  assert.ok(h.S.chart.data.datasets.length>=1,
+    'Importing a recording replaces the empty graph with real data');
+  h.S.tests=[];h.S.current=0;h.refresh();
+  empty();
+  assert.equal(h.S.tests.length,0,'Blank graph is a display, not an imported recording');
+  assert.deepEqual(plain(h.reportData().tests),[],'Empty placeholder is excluded from reports');
+});
+
 test('new recordings open across their full duration without changing markers', () => {
   const h = load(), t = recording(h);
   const before = plain(t.style);
@@ -609,7 +639,7 @@ test('main graph toolbar only shows essential controls and zoom adapts time mark
   const narrow=recording(h,{view:{xmin:10,xmax:10.8,ymin:0,ymax:4000}});
   const wideStep=h.graphConfig(wide,720).options.scales.x.ticks.stepSize;
   const narrowStep=h.graphConfig(narrow,720).options.scales.x.ticks.stepSize;
-  assert.equal(wideStep,1);
+  assert.ok(wideStep>1,'Long 120-second windows should have fewer gridlines');
   assert.equal(narrowStep,.05);
   assert.ok(narrowStep<wideStep);
 });
@@ -1058,7 +1088,8 @@ test('Auto Scale adds one-second gridlines while labeling every two seconds only
   h.crosbyAction('autoscale');
   h.crosbyAction('in');
   assert.equal(t.autoScaleTicks,false,'Manual zoom exits Auto Scale tick styling');
-  assert.equal(h.S.chart.options.scales.x.ticks.autoSkip,true);
+  assert.equal(h.S.chart.options.scales.x.ticks.autoSkip,false,
+    'Zooming below 100 s must preserve every vertical one-second gridline');
 });
 
 test('one-second vertical gridlines persist up to 100 seconds, with adaptive labels and longer-view spacing', () => {
