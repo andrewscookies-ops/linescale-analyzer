@@ -264,7 +264,7 @@ test('first chart render and Reset / Fit produce identical axes, tick spacing, a
     const first=state();
     assert.deepEqual(first.view,{xmin:0,xmax:item.duration,ymin:0,ymax:4000});
     assert.deepEqual(first.inputBounds,[0,item.duration,0,4000]);
-    assert.equal(first.x.ticks.stepSize,item.duration>120?20:1);
+    assert.equal(first.x.ticks.stepSize,item.duration>120?20:item.duration>100?5:1);
     h.crosbyAction('reset');
     const reset=state();
     assert.deepEqual(reset,first,item.name+' must look identical before and after Reset / Fit');
@@ -694,21 +694,21 @@ test('A/B tags and duration bracket sit entirely above the plot while tracking m
     scales:{x:{getPixelForValue(x){return x/120*1000;}},y:{}}
   };
   const config=h.graphConfig(t,720);
-  assert.ok(config.options.layout.padding.top>=52,
+  assert.ok(config.options.layout.padding.top>=24,
     'Chart must reserve extra space above the plotted data for marker tags');
   h.overlay(chart,'markers');
   assert.equal(clipped,0,'Marker annotations must not be clipped to the plot rectangle');
   assert.deepEqual(labels.map(l=>l.str),['A','B','10 s'],
     'Existing A/B tags and their duration must all be drawn');
   assert.ok(labels.every(l=>l.y<ca.top),'All marker text must appear above graph bounds');
-  assert.ok(rects.every(p=>p.y>=0&&p.y+p.h<ca.top),
+  assert.ok(rects.every(p=>p.y>=0&&p.y+p.h<=ca.top),
     'Marker badges and duration background must sit entirely in top margin');
   assert.ok(Math.abs(labels[2].x-(20+30)/2/120*1000)<1e-9,
     'Duration must be centered horizontally between A and B');
-  assert.equal(labels[0].y,ca.top-42,'A label is placed above the graph');
+  assert.equal(labels[0].y,ca.top-10,'A label should touch the top plot border');
   assert.equal(labels[1].y,labels[0].y,'B must be level with A');
   assert.equal(labels[2].y,labels[0].y,'Duration must be level with A and B');
-  assert.ok(lines.length>=10,'A/B marker stems and duration bracket must be drawn');
+  assert.ok(lines.length>=6,'A/B marker lines and duration bracket must be drawn');
   assert.ok(lines.some(l=>l[0]==='move'&&Math.abs(l[1]-(20/120*1000+12))<1e-9&&l[2]===labels[0].y),
     'Connector must start outside the A badge, not cross its label');
   assert.ok(lines.some(l=>l[0]==='line'&&Math.abs(l[1]-(30/120*1000-12))<1e-9&&l[2]===labels[1].y),
@@ -749,7 +749,7 @@ test('A and B badge labels above plot remain draggable with snapping and Alt fre
   setTimes(t,2,8);h.refresh();
   const chart=h.S.chart,c=h.get('csCanvas'),px=chart.scales.x.getPixelForValue;
   chart.chartArea={left:0,right:1000,top:80,bottom:400,width:1000,height:320};
-  const above={pointerType:'mouse',button:0,clientY:38};
+  const above={pointerType:'mouse',button:0,clientY:70};
   c.emit('pointermove',{...above,pointerId:21,clientX:px(2)});
   assert.equal(c.style.cursor,'ew-resize','Hovering an A tag must show the dragging cursor');
   c.emit('pointerdown',{...above,pointerId:21,clientX:px(2)});
@@ -770,10 +770,10 @@ test('A and B badge labels above plot remain draggable with snapping and Alt fre
   assert.equal(t.markerManual,true);
 
   const last=plain(markerTimes(t));
-  c.emit('pointerdown',{...above,pointerId:23,clientY:64,clientX:px(3)});
+  c.emit('pointerdown',{...above,pointerId:23,clientY:54,clientX:px(3)});
   assert.equal(h.S.gesture,null,
     'Clicking the rest of the top margin should not grab or pan the graph');
-  c.emit('pointermove',{...above,pointerId:23,clientY:64,clientX:px(4)});
+  c.emit('pointermove',{...above,pointerId:23,clientY:54,clientX:px(4)});
   assert.deepEqual(plain(markerTimes(t)),last);
 });
 
@@ -986,7 +986,7 @@ test('default Crosby graph shows integer-second and integer-pound labels, withou
   const t=select(h,h.parseCrosby('example-whole-seconds.csv',csv()));
   const x=h.S.chart.options.scales.x.ticks;
   const y=h.S.chart.options.scales.y.ticks;
-  assert.equal(x.stepSize,1);
+  assert.ok(x.stepSize>1,'The full 120-second view uses coarser increments');
   assert.equal(x.precision,0);
   assert.equal(y.precision,0);
   assert.equal(x.callback.call({min:0,max:120},20),'20');
@@ -997,7 +997,7 @@ test('default Crosby graph shows integer-second and integer-pound labels, withou
     'Default force axis must not label fractional pounds');
   h.crosbyAction('reset');
   assert.equal(h.S.chart.options.scales.x.ticks.precision,0);
-  assert.equal(h.S.chart.options.scales.x.ticks.stepSize,1);
+  assert.ok(h.S.chart.options.scales.x.ticks.stepSize>1);
   h.crosbyAction('in');
   assert.equal(h.S.chart.options.scales.x.ticks.precision,0,
     'Regular zoom must keep whole-second ticks');
@@ -1015,10 +1015,10 @@ test('Auto Scale adds one-second gridlines while labeling every two seconds only
   }));
   Object.assign(t.style,{a:25,b:35,showA:true,showB:true});
   const ordinary=h.S.chart.options.scales.x.ticks;
-  assert.equal(ordinary.stepSize,1);
-  assert.equal(ordinary.autoSkip,true,'Normal graph retains normal label and grid density');
+  assert.ok(ordinary.stepSize>1,'More than 100 seconds uses coarser ticks');
+  assert.equal(ordinary.autoSkip,true,'Long views retain adaptive tick density');
   assert.equal(ordinary.callback.call({min:0,max:120},17),'17',
-    'Normal graph must still be capable of labeling odd seconds');
+    'Longer graph views retain readable integer second labels');
 
   h.crosbyAction('autoscale');
   assert.deepEqual(plain(t.view),{xmin:15,xmax:45,ymin:0,ymax:4000});
@@ -1061,6 +1061,41 @@ test('Auto Scale adds one-second gridlines while labeling every two seconds only
   assert.equal(h.S.chart.options.scales.x.ticks.autoSkip,true);
 });
 
+test('one-second vertical gridlines persist up to 100 seconds, with adaptive labels and longer-view spacing', () => {
+  const h=load(),t=recording(h,{view:{xmin:0,xmax:100,ymin:0,ymax:4000}});
+  for(const [span,width] of [[20,160],[30,720],[100,350],[100,1200]]){
+    t.view={xmin:0,xmax:span,ymin:0,ymax:4000};
+    const ticks=h.graphConfig(t,width).options.scales.x.ticks;
+    assert.equal(ticks.stepSize,1,'Each view at or below 100 seconds must show a line each second');
+    assert.equal(ticks.precision,0,'Seconds must not acquire decimal labels');
+    assert.equal(ticks.autoSkip,false,'Chart.js must not skip the 1-second gridlines');
+    assert.ok(ticks.maxTicksLimit>=span+1,'Tick generator must retain the complete grid');
+    assert.equal(ticks.callback.call({min:0,max:span},0),'0');
+    assert.equal(ticks.callback.call({min:0,max:span},1.5),'');
+    if(span===100)assert.equal(ticks.callback.call({min:0,max:span},1),'',
+      'For dense charts, hide some numbers while retaining all gridlines');
+  }
+  for(const span of [100.01,120,180,600]){
+    t.view={xmin:0,xmax:span,ymin:0,ymax:4000};
+    const ticks=h.graphConfig(t,720).options.scales.x.ticks;
+    assert.ok(ticks.stepSize>1,'Over 100 s must use larger grid increments');
+    assert.equal(ticks.autoSkip,true,'Long recordings can hide crowded ticks');
+  }
+  const selected=select(h,recording(h,{duration:100,view:{xmin:0,xmax:100,ymin:0,ymax:4000}}));
+  assert.equal(h.S.chart.options.scales.x.ticks.stepSize,1);
+  assert.equal(h.S.chart.options.scales.x.ticks.autoSkip,false);
+  h.crosbyAction('in');
+  assert.equal(h.S.chart.options.scales.x.ticks.stepSize,1);
+  h.crosbyAction('out');
+  assert.equal(h.S.chart.options.scales.x.ticks.stepSize,1);
+  h.crosbyAction('reset');
+  assert.equal(h.S.chart.options.scales.x.ticks.stepSize,1);
+  const resized={scales:{x:{min:0,max:100}},options:h.graphConfig(selected,720).options};
+  resized.options.onResize(resized,{width:280});
+  assert.equal(resized.options.scales.x.ticks.stepSize,1);
+  assert.equal(resized.options.scales.x.ticks.autoSkip,false);
+});
+
 test('adaptive tick spacing and sample dots still respond to zoom and width', () => {
   const h = load(), t = recording(h, { view: { xmin: 0, xmax: 16, ymin: 0, ymax: 4000 } });
   const config = h.graphConfig(t, 720), radius = config.data.datasets[0].pointRadius;
@@ -1071,7 +1106,7 @@ test('adaptive tick spacing and sample dots still respond to zoom and width', ()
   assert.equal(radius({ chart: { scales: { x: { min: 0, max: 120 } } } }), 0);
   const chart = { scales: { x: { min: 0, max: 120 } }, options: config.options };
   config.options.onResize(chart, { width: 720 });
-  assert.equal(chart.options.scales.x.ticks.stepSize, 1);
+  assert.ok(chart.options.scales.x.ticks.stepSize>1,'120-second views should use wider-than-second grid spacing');
 });
 
 test('imports preserve duplicate sample times, skip repeated files, and stop at 50', async () => {
