@@ -192,20 +192,49 @@ test('switching Step 1 View recordings restores each graph exactly as edited', (
   assert.notEqual(h.S.chart,active,'Refresh must remain able to redraw modified data');
 });
 
-test('initial imported view is identical to Reset / Fit with marker positions untouched', () => {
-  const h=load(),t=h.parseCrosby('initial.csv',csv());
-  const expected={xmin:0,xmax:120,ymin:0,ymax:4000};
-  assert.deepEqual(plain(t.view),expected);
-  assert.deepEqual(plain(h.fitCrosbyView(t)),expected);
-  select(h,t);
-  assert.deepEqual([Number(h.get('csXStart').value),Number(h.get('csXEnd').value),
-    Number(h.get('csYMin').value),Number(h.get('csYMax').value)],[0,120,0,4000]);
-  const markerBefore=plain(t.style);
-  t.view={xmin:25,xmax:37,ymin:200,ymax:3200};
-  h.refresh();
+test('Reset restores full view, detected A/B markers and default shading without clearing data or comments', () => {
+  const h=load();
+  const points=Array.from({length:45},(_,i)=>({x:i,y:i>=15&&i<=29?3100:25}));
+  const t=recording(h,{points,peak:3100,duration:44,anchor:7,
+    title:'Test anchor 7',comments:'Retain crew notes',
+    style:{...h.template(),a:18,b:24,showA:false,showB:true,band:false,
+      above:true,below:true,bandColor:'#ffffff',bandAlpha:.5},
+    view:{xmin:14,xmax:33,ymin:100,ymax:3300},markerManual:true});
+  const other=recording(h,{name:'other.csv',id:'8',title:'Other anchor',anchor:8,
+    style:{...h.template(),a:7,b:9,band:false},view:{xmin:8,xmax:30,ymin:500,ymax:3500}});
+  h.S.tests=[t,other];h.S.current=0;h.refresh();
+  const untouched=plain({points:t.points,anchor:t.anchor,comments:t.comments,
+    name:t.name,otherStyle:other.style,otherView:other.view});
+  assert.equal(h.get('csMarkerSpan').textContent,'—');
+  h.crosbyAction('autoscale');
+  assert.equal(t.autoScaleTicks,true,'Set up Auto Scale before full Reset');
   h.crosbyAction('reset');
-  assert.deepEqual(plain(t.view),expected,'Reset / Fit must restore the original default');
-  assert.deepEqual(plain(t.style),markerBefore,'Reset / Fit must not touch A/B');
+  assert.deepEqual(plain(t.view),{xmin:0,xmax:44,ymin:0,ymax:4000});
+  assert.deepEqual(plain(t.style),plain({...h.template(),a:15,b:25}),
+    'Reset must restore the original shading and automatically detected 10-second A/B hold');
+  assert.equal(t.markerManual,false,'Reset gives control of markers back to auto detection');
+  assert.equal(t.autoScaleTicks,false,'Reset leaves Auto Scale-specific tick mode');
+  assert.deepEqual([Number(h.get('csMarkerA').value),Number(h.get('csMarkerB').value)],[15,25]);
+  assert.equal(h.get('csShowA').checked,true);
+  assert.equal(h.get('csShowB').checked,true);
+  assert.equal(h.get('csBand').checked,true);
+  assert.equal(h.get('csAbove').checked,false);
+  assert.equal(h.get('csBelow').checked,false);
+  assert.equal(h.get('csMarkerSpan').textContent,'10 s');
+  assert.deepEqual([Number(h.get('csXStart').value),Number(h.get('csXEnd').value),
+    Number(h.get('csYMin').value),Number(h.get('csYMax').value)],[0,44,0,4000]);
+  assert.deepEqual(plain({points:t.points,anchor:t.anchor,comments:t.comments,
+    name:t.name,otherStyle:other.style,otherView:other.view}),untouched,
+    'Reset must not modify imported recordings, notes, assignment, or other graphs');
+
+  const src=fs.readFileSync(sourcePath,'utf8');
+  const css=fs.readFileSync(__dirname+'/../crosby-report-v1.css','utf8');
+  assert.match(src,/data-cs-view="reset"[^>]*>Reset<\/button>/);
+  assert.doesNotMatch(src,/data-cs-view="reset"[^>]*>Reset \/ Fit<\/button>/);
+  assert.match(css,/\.cs-main-tools button\[data-cs-view="reset"\]/,
+    'Reset has its own subdued reddish treatment');
+  assert.match(src,/class="cs-marker-span"/,
+    'The A-to-B elapsed time connector should appear below Shading Options');
 });
 
 test('first chart render and Reset / Fit produce identical axes, tick spacing, and graph state', () => {
@@ -652,6 +681,8 @@ test('A–B statistics show 0.02 and 0.001 seconds rather than rounding them awa
     const match = h.get('csStats').innerHTML.match(/A–B markers:\s*<strong>([\d.]+) s/);
     assert.ok(match, 'A–B duration must be present in the displayed statistics');
     assert.equal(Number(match[1]), expected);
+    assert.equal(h.get('csMarkerSpan').textContent,expected+' s',
+      'The compact A–B duration cue must follow exact marker edits');
   }
 });
 
