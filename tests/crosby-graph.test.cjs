@@ -1020,6 +1020,14 @@ test('all Crosby graphs use horizontal 250-lb gridlines up to 10,000 lb with rea
   assert.equal(ticks.precision,0);
   assert.equal(ticks.autoSkip,false,'Do not drop the intermediate 250-lb gridlines');
   assert.ok(ticks.maxTicksLimit>=17,'16 divisions must generate all 17 boundary ticks');
+  assert.equal(ticks.callback.call({min:0,max:4000},250),'');
+  for(let value=0;value<=4000;value+=500){
+    assert.equal(ticks.callback.call({min:0,max:4000},value),value.toLocaleString());
+  }
+  assert.equal(ticks.callback.call({min:0,max:2000},250),'250');
+  assert.equal(ticks.callback.call({min:0,max:10000},500),'');
+  assert.equal(ticks.callback.call({min:0,max:20000},1000),'');
+  assert.equal(ticks.callback.call({min:0,max:20000},2000),'2,000');
   assert.equal(ticks.callback.call({min:0,max:10000},250),'',
     'Labels are sparse even though each 250-lb gridline remains');
   assert.equal(ticks.callback.call({min:0,max:10000},1000),'1,000');
