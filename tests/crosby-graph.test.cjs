@@ -135,7 +135,7 @@ test('a true blank graph is visible at startup and after all CSVs are cleared', 
     assert.equal(h.S.chart.options.scales.x.min,0);
     assert.equal(h.S.chart.options.scales.x.max,60);
     assert.equal(h.S.chart.options.scales.y.min,0);
-    assert.equal(h.S.chart.options.scales.y.max,10000);
+    assert.equal(h.S.chart.options.scales.y.max,4000);
     assert.equal(h.S.chart.options.scales.x.ticks.stepSize,1);
     assert.equal(h.S.chart.options.scales.x.ticks.autoSkip,false);
     assert.equal(h.S.chart.options.plugins.tooltip.enabled,false);
@@ -240,7 +240,7 @@ test('Reset restores full view, detected A/B markers and default shading without
   h.crosbyAction('autoscale');
   assert.equal(t.autoScaleTicks,true,'Set up Auto Scale before full Reset');
   h.crosbyAction('reset');
-  assert.deepEqual(plain(t.view),{xmin:0,xmax:44,ymin:0,ymax:10000});
+  assert.deepEqual(plain(t.view),{xmin:0,xmax:44,ymin:0,ymax:4000});
   assert.deepEqual(plain(t.style),plain({...h.template(),a:15,b:25}),
     'Reset must restore the original shading and automatically detected 10-second A/B hold');
   assert.equal(t.markerManual,false,'Reset gives control of markers back to auto detection');
@@ -252,7 +252,7 @@ test('Reset restores full view, detected A/B markers and default shading without
   assert.equal(h.get('csAbove').checked,false);
   assert.equal(h.get('csBelow').checked,false);
   assert.deepEqual([Number(h.get('csXStart').value),Number(h.get('csXEnd').value),
-    Number(h.get('csYMin').value),Number(h.get('csYMax').value)],[0,44,0,10000]);
+    Number(h.get('csYMin').value),Number(h.get('csYMax').value)],[0,44,0,4000]);
   assert.deepEqual(plain({points:t.points,anchor:t.anchor,comments:t.comments,
     name:t.name,otherStyle:other.style,otherView:other.view}),untouched,
     'Reset must not modify imported recordings, notes, assignment, or other graphs');
@@ -292,8 +292,8 @@ test('first chart render and Reset / Fit produce identical axes, tick spacing, a
       inputBounds:['csXStart','csXEnd','csYMin','csYMax'].map(id=>Number(h.get(id).value))
     });
     const first=state();
-    assert.deepEqual(first.view,{xmin:0,xmax:item.duration,ymin:0,ymax:10000});
-    assert.deepEqual(first.inputBounds,[0,item.duration,0,10000]);
+    assert.deepEqual(first.view,{xmin:0,xmax:item.duration,ymin:0,ymax:4000});
+    assert.deepEqual(first.inputBounds,[0,item.duration,0,4000]);
     assert.equal(first.x.ticks.stepSize,item.duration>120?20:item.duration>100?5:1);
     h.crosbyAction('reset');
     const reset=state();
@@ -394,9 +394,9 @@ test('compact axis pad and editable X/Y limits stay synchronized with chart', ()
   assert.deepEqual(plain(t.view),{xmin:20,xmax:40,ymin:100,ymax:2500},
     'Invalid typed bounds should not alter graph');
   h.crosbyAction('reset');
-  assert.deepEqual(plain(t.view),{xmin:0,xmax:120,ymin:0,ymax:10000});
+  assert.deepEqual(plain(t.view),{xmin:0,xmax:120,ymin:0,ymax:4000});
   assert.deepEqual([Number(h.get('csXStart').value),Number(h.get('csXEnd').value),
-    Number(h.get('csYMin').value),Number(h.get('csYMax').value)],[0,120,0,10000]);
+    Number(h.get('csYMin').value),Number(h.get('csYMax').value)],[0,120,0,4000]);
 });
 
 test('Reset A/B only adjusts markers and leaves custom X and Y bounds intact', () => {
@@ -644,28 +644,28 @@ test('main graph toolbar only shows essential controls and zoom adapts time mark
   assert.ok(narrowStep<wideStep);
 });
 
-test('Auto Scale restores 0–10,000 lb while centering time around A/B markers', () => {
+test('Auto Scale restores 0–4,000 lb while centering time around A/B markers', () => {
   const h = load(), t = select(h, recording(h, {
     view: { xmin: 0, xmax: 120, ymin: 200, ymax: 6000 }
   }));
   Object.assign(t.style, { a: 25, b: 35, showA: true, showB: true });
   const styleBefore = plain(t.style), pointsBefore = t.points;
   h.crosbyAction('autoscale');
-  assert.deepEqual(plain(t.view), { xmin: 15, xmax: 45, ymin: 0, ymax: 10000 });
-  assert.deepEqual([h.S.chart.options.scales.y.min, h.S.chart.options.scales.y.max], [0, 10000]);
+  assert.deepEqual(plain(t.view), { xmin: 15, xmax: 45, ymin: 0, ymax: 4000 });
+  assert.deepEqual([h.S.chart.options.scales.y.min, h.S.chart.options.scales.y.max], [0, 4000]);
   assert.deepEqual(plain(t.style), styleBefore);
   assert.equal(t.points, pointsBefore);
 
   // Keep the requested window inside the recorded time span at either edge.
   setTimes(t, 100, 110);
   h.crosbyAction('autoscale');
-  assert.deepEqual(plain(t.view), { xmin: 90, xmax: 120, ymin: 0, ymax: 10000 });
+  assert.deepEqual(plain(t.view), { xmin: 90, xmax: 120, ymin: 0, ymax: 4000 });
   setTimes(t, 5, 15);
   h.crosbyAction('autoscale');
-  assert.deepEqual(plain(t.view), { xmin: 0, xmax: 30, ymin: 0, ymax: 10000 });
+  assert.deepEqual(plain(t.view), { xmin: 0, xmax: 30, ymin: 0, ymax: 4000 });
   setTimes(t, 35, 25);
   h.crosbyAction('autoscale');
-  assert.deepEqual(plain(t.view), { xmin: 15, xmax: 45, ymin: 0, ymax: 10000 });
+  assert.deepEqual(plain(t.view), { xmin: 15, xmax: 45, ymin: 0, ymax: 4000 });
 
   // Hidden markers must not silently change the existing view.
   t.style.showA = false;
@@ -1014,12 +1014,12 @@ test('markers remain freely draggable after a one-time Snap action', () => {
 test('all Crosby graphs use horizontal 250-lb gridlines up to 10,000 lb with readable Y labels', () => {
   const h=load(),blank=h.S.chart;
   assert.equal(blank.options.scales.y.min,0);
-  assert.equal(blank.options.scales.y.max,10000,'An empty chart must reach 10,000 lb');
+  assert.equal(blank.options.scales.y.max,4000,'An empty chart defaults to 4,000 lb');
   const ticks=blank.options.scales.y.ticks;
   assert.equal(ticks.stepSize,250,'Draw a gridline for each 250 lb');
   assert.equal(ticks.precision,0);
   assert.equal(ticks.autoSkip,false,'Do not drop the intermediate 250-lb gridlines');
-  assert.ok(ticks.maxTicksLimit>=41,'40 divisions must generate all 41 boundary ticks');
+  assert.ok(ticks.maxTicksLimit>=17,'16 divisions must generate all 17 boundary ticks');
   assert.equal(ticks.callback.call({min:0,max:10000},250),'',
     'Labels are sparse even though each 250-lb gridline remains');
   assert.equal(ticks.callback.call({min:0,max:10000},1000),'1,000');
@@ -1030,28 +1030,32 @@ test('all Crosby graphs use horizontal 250-lb gridlines up to 10,000 lb with rea
   assert.notEqual(light,major,'Quarter-kip gridlines should be visually lighter than major increments');
 
   const t=select(h,h.parseCrosby('250lb-grid.csv',csv()));
-  assert.equal(t.view.ymax,10000,'Imported charts start with the same Y maximum');
+  assert.equal(t.view.ymax,4000,'Imported charts start with the same Y maximum');
   assert.equal(h.S.chart.options.scales.y.ticks.stepSize,250);
   assert.equal(h.S.chart.options.scales.y.ticks.autoSkip,false);
   t.style.a=10;t.style.b=20;t.style.showA=true;t.style.showB=true;
   h.crosbyAction('autoscale');
-  assert.equal(t.view.ymax,10000,'Auto Scale must use the updated force range');
+  assert.equal(t.view.ymax,4000,'Auto Scale must use the updated force range');
   assert.equal(h.S.chart.options.scales.y.ticks.stepSize,250);
   h.crosbyAction('reset');
-  assert.equal(t.view.ymax,10000,'Reset restores the 0–10,000 lb view');
+  assert.equal(t.view.ymax,4000,'Reset restores the 0–4,000 lb view');
   assert.equal(h.S.chart.options.scales.y.ticks.stepSize,250);
   const config=h.graphConfig(t,1200);
-  assert.equal(config.options.scales.y.max,10000,'Word exports retain the 10,000 lb range');
+  assert.equal(config.options.scales.y.max,4000,'Word exports retain the 4,000 lb default range');
   assert.equal(config.options.scales.y.ticks.stepSize,250,'Word graphs retain 250 lb divisions');
 
   t.view={xmin:0,xmax:120,ymin:500,ymax:1500};h.refresh();
   const custom=h.S.chart.options.scales.y.ticks;
   assert.equal(custom.stepSize,250,'Manually zoomed-in force views preserve the 250 lb grid');
   assert.equal(custom.callback.call({min:500,max:1500},750),'750');
-  const changed={xmin:0,xmax:120,ymin:0,ymax:20000};
-  t.view=changed;h.refresh();
-  assert.ok(h.S.chart.options.scales.y.ticks.stepSize>=500,
-    'Views wider than 10,000 lb can use a coarser grid');
+  t.view={xmin:0,xmax:120,ymin:0,ymax:10000};h.refresh();
+  assert.equal(h.S.chart.options.scales.y.ticks.stepSize,250);
+  assert.ok(h.S.chart.options.scales.y.ticks.maxTicksLimit>=41);
+  for(const ymax of [10001,20000,30000]){
+    t.view={xmin:0,xmax:120,ymin:0,ymax};h.refresh();
+    assert.equal(h.S.chart.options.scales.y.ticks.stepSize,500);
+    assert.equal(h.graphConfig(t,1200).options.scales.y.ticks.stepSize,500);
+  }
 });
 
 test('default Crosby graph shows integer-second and integer-pound labels, without decimal ticks', () => {
@@ -1094,7 +1098,7 @@ test('Auto Scale adds one-second gridlines while labeling every two seconds only
     'Longer graph views retain readable integer second labels');
 
   h.crosbyAction('autoscale');
-  assert.deepEqual(plain(t.view),{xmin:15,xmax:45,ymin:0,ymax:10000});
+  assert.deepEqual(plain(t.view),{xmin:15,xmax:45,ymin:0,ymax:4000});
   assert.equal(t.autoScaleTicks,true);
   const ticks=h.S.chart.options.scales.x.ticks;
   assert.equal(ticks.stepSize,1,'Gridline interval remains exactly one second');
