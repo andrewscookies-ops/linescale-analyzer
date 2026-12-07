@@ -263,8 +263,11 @@ function overlay(chart,phase){
  var s=t.style,ca=chart.chartArea,x=chart.scales.x,y=chart.scales.y,ctx=chart.ctx;
  if(!ca||!x||!y)return;
  var spans=span(s,t),lower=spans[0],upper=spans[1];
- ctx.save();ctx.beginPath();ctx.rect(ca.left,ca.top,ca.right-ca.left,ca.bottom-ca.top);ctx.clip();
+ ctx.save();
  if(phase==="fill"){
+  // Clip shading to the data rectangle, but allow marker tags and the
+  // duration bracket to occupy the dedicated margin above that rectangle.
+  ctx.beginPath();ctx.rect(ca.left,ca.top,ca.right-ca.left,ca.bottom-ca.top);ctx.clip();
   if(s.band&&s.showA&&s.showB&&upper>lower){
    ctx.fillStyle=color(s.bandColor,s.bandAlpha);
    var px1=x.getPixelForValue(lower),px2=x.getPixelForValue(upper);
@@ -288,16 +291,18 @@ function overlay(chart,phase){
    if(!s["show"+spec[1]])return;
    var v=s[spec[0]],px=markerPoint(chart,Math.max(0,Math.min(t.duration,v)));
    ctx.strokeStyle=spec[2];ctx.lineWidth=2;ctx.setLineDash([7,4]);ctx.beginPath();ctx.moveTo(px,ca.top);ctx.lineTo(px,ca.bottom);ctx.stroke();ctx.setLineDash([]);
-   ctx.fillStyle=spec[2];ctx.fillRect(px-10,ca.top,20,20);
-   ctx.fillStyle="#fff";ctx.font="bold 12px Arial";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(spec[1],px,ca.top+10);
+   // The A/B caps are in the top margin, not over the load data.
+   ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(px,ca.top-32);ctx.lineTo(px,ca.top);ctx.stroke();
+   ctx.fillStyle=spec[2];ctx.fillRect(px-10,ca.top-52,20,20);
+   ctx.fillStyle="#fff";ctx.font="bold 12px Arial";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(spec[1],px,ca.top-42);
   });
-  // Annotate the elapsed interval on the graph itself, directly between A
-  // and B. This canvas overlay also appears in exported graph images.
+  // Show elapsed time entirely in the reserved top margin, centered between
+  // A and B and included in exported graph images.
   if(s.showA&&s.showB&&upper>lower){
    var left=x.getPixelForValue(lower),right=x.getPixelForValue(upper);
    if(Number.isFinite(left)&&Number.isFinite(right)&&
       left>=ca.left&&right<=ca.right&&right-left>=42){
-    var mid=(left+right)/2,by=ca.top+34;
+    var mid=(left+right)/2,by=ca.top-14;
     var duration=Number((upper-lower).toFixed(3))+" s";
     ctx.strokeStyle="#647783";ctx.lineWidth=1.5;ctx.setLineDash([]);
     ctx.beginPath();ctx.moveTo(left,by);ctx.lineTo(right,by);
@@ -431,6 +436,9 @@ function graphConfig(t,widthHint){
   plugins:[shadingPlugin],
   options:{
    responsive:true,maintainAspectRatio:false,animation:false,devicePixelRatio:1,
+   // Reserve enough room for the A/B caps and elapsed-time bracket outside
+   // the plotting bounds. The load curve and shaded areas stay unobstructed.
+   layout:{padding:{top:58}},
    onResize:function(chart,size){
     var x=chart.scales?.x;if(!x)return;
     Object.assign(chart.options.scales.x.ticks,crosbyXTickSettings(x.max-x.min,size.width,t.autoScaleTicks));
