@@ -438,7 +438,7 @@ function crosbyYTickSettings(viewSpan){
 function crosbyYTickLabel(value,viewSpan){
  var n=Number(value);
  if(!Number.isInteger(n))return "";
- var labelStep=viewSpan>2000?1000:viewSpan>1000?500:250;
+ var labelStep=viewSpan<=2000?250:viewSpan<=5000?500:viewSpan<=10000?1000:viewSpan<=20000?2000:viewSpan<=50000?5000:Math.ceil(viewSpan/100000)*10000;
  return n%labelStep===0?n.toLocaleString():"";
 }
 function graphConfig(t,widthHint){
