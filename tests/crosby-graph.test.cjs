@@ -79,7 +79,7 @@ function load() {
   const source = fs.readFileSync(sourcePath, 'utf8');
   const expose = `globalThis.__crosby = {
     S, project, template, install, parseCrosby, crosbyView, graphConfig,
-    refreshCrosbyStats, crosbyAction, refresh, importFiles, reportData, preview,
+    refreshCrosbyStats, crosbyAction, refresh, importFiles, reportData, preview, overlay,
     snapCrosbyMarkers: typeof snapCrosbyMarkers === 'function' ? snapCrosbyMarkers : undefined,
     appliedLoadLabel, wordAnchorRows,
     fitCrosbyView, panCrosbyPad, applyCrosbyAxisInputs
@@ -205,9 +205,8 @@ test('Reset restores full view, detected A/B markers and default shading without
   h.S.tests=[t,other];h.S.current=0;h.refresh();
   const untouched=plain({points:t.points,anchor:t.anchor,comments:t.comments,
     name:t.name,otherStyle:other.style,otherView:other.view});
-  assert.equal(h.get('csMarkerSpan').textContent,'—');
+  assert.equal(h.get('csMarkerSpan'),null,'There must be no separate side-panel duration widget');
   t.style.showA=true;h.refresh();
-  assert.equal(h.get('csMarkerSpan').textContent,'6 s','The duration cue reflects manual edits');
   h.crosbyAction('autoscale');
   assert.equal(t.autoScaleTicks,true,'Set up Auto Scale before full Reset');
   h.crosbyAction('reset');
@@ -222,7 +221,6 @@ test('Reset restores full view, detected A/B markers and default shading without
   assert.equal(h.get('csBand').checked,true);
   assert.equal(h.get('csAbove').checked,false);
   assert.equal(h.get('csBelow').checked,false);
-  assert.equal(h.get('csMarkerSpan').textContent,'10 s');
   assert.deepEqual([Number(h.get('csXStart').value),Number(h.get('csXEnd').value),
     Number(h.get('csYMin').value),Number(h.get('csYMax').value)],[0,44,0,4000]);
   assert.deepEqual(plain({points:t.points,anchor:t.anchor,comments:t.comments,
@@ -235,8 +233,10 @@ test('Reset restores full view, detected A/B markers and default shading without
   assert.doesNotMatch(src,/data-cs-view="reset"[^>]*>Reset \/ Fit<\/button>/);
   assert.match(css,/\.cs-main-tools button\[data-cs-view="reset"\]/,
     'Reset has its own subdued reddish treatment');
-  assert.match(src,/class="cs-marker-span"/,
-    'The A-to-B elapsed time connector should appear below Shading Options');
+  assert.doesNotMatch(src,/class="cs-marker-span"|id="csMarkerSpan"/,
+    'The duration label must not appear beside the graph');
+  assert.match(src,/var duration=Number\(\(upper-lower\)\.toFixed\(3\)\)\+" s"/,
+    'The chart should draw the live interval onto its canvas');
 });
 
 test('first chart render and Reset / Fit produce identical axes, tick spacing, and graph state', () => {
@@ -676,6 +676,48 @@ test('Word layout preserves original TAG branding, black text, gray bars and hyp
   assert.match(source,/tagTable\(d,wordAnchorRows\(tests\)/);
 });
 
+test('A–B duration appears between on-graph marker lines and follows marker edits', () => {
+  const h=load(),t=recording(h,{duration:120,
+    style:{...h.template(),a:20,b:30,showA:true,showB:true}});
+  const labels=[],lines=[];
+  const ctx={
+    save(){},restore(){},beginPath(){},rect(){},clip(){},setLineDash(){},
+    moveTo(x,y){lines.push(['move',x,y]);},lineTo(x,y){lines.push(['line',x,y]);},
+    stroke(){},fillRect(){},
+    fillText(str,x,y){labels.push({str,x,y});},
+    measureText(str){return {width:str.length*7};}
+  };
+  const ca={left:0,right:1000,top:0,bottom:400};
+  const chart={
+    $crosby:t,ctx,chartArea:ca,
+    scales:{x:{getPixelForValue(x){return x/120*1000;}},y:{}}
+  };
+  h.overlay(chart,'markers');
+  assert.deepEqual(labels.map(l=>l.str),['A','B','10 s'],
+    'Label should appear directly on canvas between existing A and B markers');
+  assert.equal(labels[2].x,(20+30)/2/120*1000,
+    'The time annotation must sit midway between the markers');
+  assert.equal(labels[2].y,34,'Annotation should be just below A/B marker caps');
+  assert.ok(lines.length>=6,'The connector and its two endpoint ticks must be drawn');
+  assert.equal(h.get('csMarkerSpan'),null,
+    'There must not be a duplicate duration indicator in the side panel');
+  t.style.a=19;t.style.b=31;
+  labels.length=0;h.overlay(chart,'markers');
+  assert.equal(labels.at(-1).str,'12 s','Moving either marker must change the canvas label');
+  t.style.showA=false;
+  labels.length=0;h.overlay(chart,'markers');
+  assert.deepEqual(labels.map(l=>l.str),['B'],'Hide the connector unless both markers are visible');
+  t.style.showA=true;
+  t.style.a=1.3;t.style.b=1.32;
+  chart.scales.x.getPixelForValue=x=>(x-1.29)/.04*1000;
+  labels.length=0;h.overlay(chart,'markers');
+  assert.equal(labels.at(-1).str,'0.02 s','Precisely edited subsecond intervals must be preserved');
+  t.style.b=1.3;
+  labels.length=0;h.overlay(chart,'markers');
+  assert.deepEqual(labels.map(l=>l.str),['A','B'],
+    'Zero-length marker spacing must not draw a misleading interval');
+});
+
 test('A–B statistics show 0.02 and 0.001 seconds rather than rounding them away', () => {
   const h = load(), t = recording(h);
   for (const [a, b, expected] of [[1.3, 1.32, 0.02], [1, 1.001, 0.001]]) {
@@ -683,8 +725,6 @@ test('A–B statistics show 0.02 and 0.001 seconds rather than rounding them awa
     const match = h.get('csStats').innerHTML.match(/A–B markers:\s*<strong>([\d.]+) s/);
     assert.ok(match, 'A–B duration must be present in the displayed statistics');
     assert.equal(Number(match[1]), expected);
-    assert.equal(h.get('csMarkerSpan').textContent,expected+' s',
-      'The compact A–B duration cue must follow exact marker edits');
   }
 });
 
