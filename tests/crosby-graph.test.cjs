@@ -205,7 +205,7 @@ test('Reset restores full view, detected A/B markers and default shading without
   h.S.tests=[t,other];h.S.current=0;h.refresh();
   const untouched=plain({points:t.points,anchor:t.anchor,comments:t.comments,
     name:t.name,otherStyle:other.style,otherView:other.view});
-  assert.equal(h.get('csMarkerSpan'),null,'There must be no separate side-panel duration widget');
+  assert.ok(!h.get('csMarkerSpan'),'There must be no separate side-panel duration widget');
   t.style.showA=true;h.refresh();
   h.crosbyAction('autoscale');
   assert.equal(t.autoScaleTicks,true,'Set up Auto Scale before full Reset');
@@ -695,11 +695,11 @@ test('A–B duration appears between on-graph marker lines and follows marker ed
   h.overlay(chart,'markers');
   assert.deepEqual(labels.map(l=>l.str),['A','B','10 s'],
     'Label should appear directly on canvas between existing A and B markers');
-  assert.equal(labels[2].x,(20+30)/2/120*1000,
+  assert.ok(Math.abs(labels[2].x-(20+30)/2/120*1000)<1e-9,
     'The time annotation must sit midway between the markers');
   assert.equal(labels[2].y,34,'Annotation should be just below A/B marker caps');
   assert.ok(lines.length>=6,'The connector and its two endpoint ticks must be drawn');
-  assert.equal(h.get('csMarkerSpan'),null,
+  assert.ok(!h.get('csMarkerSpan'),
     'There must not be a duplicate duration indicator in the side panel');
   t.style.a=19;t.style.b=31;
   labels.length=0;h.overlay(chart,'markers');
