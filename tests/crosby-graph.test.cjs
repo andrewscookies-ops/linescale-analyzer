@@ -741,6 +741,42 @@ test('A–B statistics show 0.02 and 0.001 seconds rather than rounding them awa
   }
 });
 
+test('A and B badge labels above plot remain draggable with snapping and Alt free positioning', () => {
+  const h=load(),t=select(h,recording(h,{
+    points:Array.from({length:11},(_,x)=>({x,y:3100})),
+    duration:10,view:{xmin:0,xmax:10,ymin:0,ymax:4000}
+  }));
+  setTimes(t,2,8);h.refresh();
+  const chart=h.S.chart,c=h.get('csCanvas'),px=chart.scales.x.getPixelForValue;
+  chart.chartArea={left:0,right:1000,top:80,bottom:400,width:1000,height:320};
+  const above={pointerType:'mouse',button:0,clientY:38};
+  c.emit('pointermove',{...above,pointerId:21,clientX:px(2)});
+  assert.equal(c.style.cursor,'ew-resize','Hovering an A tag must show the dragging cursor');
+  c.emit('pointerdown',{...above,pointerId:21,clientX:px(2)});
+  assert.equal(h.S.gesture?.type,'marker','Clicking the label above chart bounds must grab a marker');
+  assert.equal(h.S.gesture?.key,'a','Grabbing A must select only A');
+  c.emit('pointermove',{...above,pointerId:21,clientX:px(3.2)});
+  assert.equal(t.style.a,3,'Dragging above plot snaps A to 1 Hz measurement times');
+  assert.equal(Number(h.get('csMarkerA').value),3);
+  c.emit('pointerup',{...above,pointerId:21,clientX:px(3.2)});
+  assert.equal(t.style.b,8,'Dragging A must not shift B');
+
+  c.emit('pointerdown',{...above,pointerId:22,clientX:px(8)});
+  assert.equal(h.S.gesture?.key,'b','Clicking B tag above chart bounds selects B');
+  c.emit('pointermove',{...above,pointerId:22,clientX:px(7.25),altKey:true});
+  assert.ok(Math.abs(t.style.b-7.25)<1e-9,'Alt/Option preserves exact freely dragged seconds');
+  c.emit('pointerup',{...above,pointerId:22,clientX:px(7.25),altKey:true});
+  assert.ok(Math.abs(t.style.b-7.25)<1e-9);
+  assert.equal(t.markerManual,true);
+
+  const last=plain(markerTimes(t));
+  c.emit('pointerdown',{...above,pointerId:23,clientY:64,clientX:px(3)});
+  assert.equal(h.S.gesture,null,
+    'Clicking the rest of the top margin should not grab or pan the graph');
+  c.emit('pointermove',{...above,pointerId:23,clientY:64,clientX:px(4)});
+  assert.deepEqual(plain(markerTimes(t)),last);
+});
+
 test('A and B snap continuously to nearest 1 Hz readings before mouse release', () => {
   const h=load(),t=select(h,recording(h,{
     points:Array.from({length:11},(_,x)=>({x,y:3100})),
